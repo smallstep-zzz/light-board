@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>빛비탈</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23070a1c'/><path d='M4 8 28 24' stroke='%23ff5a14' stroke-width='4'/><circle cx='23' cy='10' r='4' fill='%233fd9ff'/></svg>">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#04061a;color:#eef6ff;font:500 16px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.num{font-family:"DIN Condensed","Oswald","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+section{position:fixed;inset:0;display:none;padding:max(5vh,28px) max(5vw,24px);pointer-events:none}
+section button{pointer-events:auto}
+[data-mode=title] #title,[data-mode=end] #end,[data-mode=pause] #paused{display:flex;flex-direction:column;justify-content:space-between}
+h1{margin:0;font-size:clamp(64px,13vw,190px);line-height:.92;font-weight:800;letter-spacing:-.05em;text-shadow:0 0 60px #04061a88}
+h2{margin:0;font-size:clamp(40px,7vw,96px);line-height:1;font-weight:800;letter-spacing:-.04em}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+.go{align-self:flex-start;background:#eef6ff;color:#070a1c;font-weight:800;font-size:20px;padding:14px 30px;transform:skewX(-14deg)}.go>span{display:block;transform:skewX(14deg)}.go:hover{background:#ffb02e}
+button:focus-visible{outline:3px solid #ffb02e;outline-offset:4px}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 40px}
+.keys{display:grid;grid-template-columns:auto auto;gap:5px 14px;margin:0;font-size:15px;text-shadow:0 1px 8px #04061a}.keys dt{font-weight:800;text-align:right}.keys dd{margin:0}
+.touch{display:none}@media(pointer:coarse){.touch{display:grid}.keyb{display:none}}
+#res{display:grid;grid-template-columns:auto auto;gap:4px 22px;margin:0;font-size:20px;justify-content:start}#res dt{opacity:.8}#res dd{margin:0;font-weight:800}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;text-shadow:0 0 14px #04061acc}[data-mode=play] #hud{opacity:1}
+#speed{position:absolute;left:max(4vw,20px);bottom:max(3vh,16px);font-size:64px;line-height:.9}#speed small{font-size:18px;margin-left:6px}
+#light{position:absolute;right:max(4vw,20px);bottom:max(3vh,16px);font-size:40px;line-height:.9;display:flex;gap:10px;align-items:center}#light:before{content:"";width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #ffb02e66,0 0 18px #ffb02e}
+#alt{position:absolute;right:max(4vw,20px);top:22vh;height:36vh;width:2px;background:#eef6ff44}#alt i{position:absolute;inset:0}#alt i:before{content:"";position:absolute;left:-9px;top:-1px;width:20px;height:3px;background:#eef6ff;box-shadow:0 0 12px #3fd9ff}
+#cap{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;font-size:28px;letter-spacing:.02em}#cap b{font-weight:800}#cap i{font:400 18px "DIN Condensed","Arial Narrow",sans-serif;margin-left:12px;opacity:.85}#cap.on{animation:c 3s both}@keyframes c{0%{opacity:0;transform:scale(2.2);filter:blur(12px)}14%{opacity:1;transform:none;filter:none}75%{opacity:1}100%{opacity:0;transform:scale(.8)}}
+#pocket{position:absolute;left:50%;bottom:max(3vh,16px);transform:translateX(-50%);display:flex;gap:9px;align-items:center;padding:10px 14px;touch-action:none}[data-mode=play] #pocket{pointer-events:auto}#pocket svg{width:24px;fill:#eef6ff26;stroke:#eef6ff88;stroke-width:1.2;transition:transform .25s}#pocket[data-n="1"] svg:nth-child(-n+1),#pocket[data-n="2"] svg:nth-child(-n+2),#pocket[data-n="3"] svg{fill:#ffc832;stroke:#fff3c4;transform:scale(1.18);filter:drop-shadow(0 0 9px #ffb02e)}#pocket.hot svg{fill:#fff}#pocket span{font-size:14px;margin-left:6px}
+#stages{display:flex;flex-wrap:wrap;gap:6px 30px;margin:0 0 22px}#stages button{text-align:left;padding:6px 0;font-size:22px;opacity:.72;border-bottom:3px solid transparent;text-shadow:0 1px 10px #04061a}#stages b{font-weight:800}#stages small{display:block;font-size:14px;min-height:1.5em}#stages button[aria-pressed=true]{opacity:1;border-color:#ffb02e}#stages button:hover{opacity:1}
+.more{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:center}.more button:not(.go){font-weight:700;padding:10px 0;border-bottom:2px solid #eef6ff88;text-shadow:0 1px 10px #04061a}
+#mute{position:fixed;right:max(4vw,20px);top:max(3vh,16px);font-size:14px;padding:8px 0;text-shadow:0 0 10px #04061a}
+@media(prefers-reduced-motion:reduce){#cap.on{animation-name:d}@keyframes d{0%,100%{opacity:0}15%,75%{opacity:1}}}
+#err{position:fixed;inset:auto 24px 24px;color:#ffb02e}
+</style>
+<body data-mode="load">
+<canvas aria-label="빛비탈 게임 화면"></canvas>
+<div id="hud"><div id="cap" role="status"></div><div id="speed" class="num"><span id="spd">0</span><small>km/h</small></div><div id="light" class="num"><span id="got">0</span></div><div id="alt"><i></i></div><button id="pocket" data-n="0" aria-label="번개 쓰기" tabindex="-1"><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><span class="keyb">Shift</span></button></div>
+<section id="title"><h1>빛비탈</h1><div class="row"><div><div id="stages" role="group" aria-label="스테이지"></div><button class="go" id="go"><span>내려가기</span></button></div>
+<dl class="keys keyb"><dt>← →</dt><dd>기울이기</dd><dt>↓ 누른 채 ← →</dt><dd>미끄러지기, 놓으면 가속</dd><dt>스페이스</dt><dd>뛰어넘기</dd><dt>↑</dt><dd>몸 낮춰 빠르게</dd><dt>Shift</dt><dd>번개 쓰기, 잠깐 광속</dd></dl>
+<dl class="keys touch"><dt>한쪽 누르기</dt><dd>기울이기</dd><dt>두 손가락</dt><dd>미끄러지기, 놓으면 가속</dd><dt>위로 밀기</dt><dd>뛰어넘기</dd><dt>아래 번개</dt><dd>잠깐 광속</dd></dl></div></section>
+<section id="paused"><h2>멈춤</h2><button class="go" id="resume"><span>이어서 타기</span></button></section>
+<section id="end"><h2>바닥에 닿았다</h2><div class="row"><dl id="res"></dl><div class="more"><button class="go" id="next"><span></span></button><button id="again">다시 내려가기</button><button id="home">스테이지 고르기</button></div></div></section>
+<button id="mute">소리 끄기</button><p id="err" role="alert"></p>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script>addEventListener("error",e=>{err.textContent="게임을 띄우지 못했습니다. "+(e.message||"파일을 불러오지 못했습니다.")});addEventListener("unhandledrejection",e=>{err.textContent="게임을 띄우지 못했습니다. "+e.reason})</script>
+<script type="module" src="js/main.js"></script>
+</body></html>
