@@ -9,6 +9,7 @@ import { buildFx } from "./fx.js";
 import { buildPost } from "./post.js";
 import { buildAudio } from "./audio.js";
 import { buildShow } from "./show.js";
+import { move, press, steer } from "./touch.js";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + STAGES[k].key : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
@@ -40,8 +41,8 @@ addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () 
 const choose = (k) => { pick(k); fresh(60); }; $("#stages").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.innerHTML = `<b>${q.name}</b><small></small>`; b.onclick = () => choose(k); return b; }));
 $("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#home").onclick = () => { mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#mute").onclick = (e) => { e.target.textContent = audio.mute() ? "소리 켜기" : "소리 끄기"; e.target.blur(); };
-const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); }); cv.addEventListener("pointermove", (e) => { const q = touch.get(e.pointerId); if (q && q.y - e.clientY > 46) { hop = true; q.y = e.clientY - 400; } }); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => touch.delete(e.pointerId));
-function hands() { let l = any(LEFT), g = any(RIGHT), b = any(DOWN); const ts = [...touch.values()]; if (ts.length === 1) ts[0].x < innerWidth / 2 ? (l = true) : (g = true); if (ts.length > 1) { b = true; ts[ts.length - 1].x < innerWidth / 2 ? (l = true) : (g = true); } const j = hop, z = zap; hop = zap = false; return { x: (g ? 1 : 0) - (l ? 1 : 0), brake: b, tuck: any(UP), jump: j, item: z }; }
+const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") touch.set(e.pointerId, press(e.clientX, e.clientY, performance.now(), innerWidth)); }); cv.addEventListener("pointermove", (e) => { const q = touch.get(e.pointerId); if (q && move(q, e.clientX, e.clientY, performance.now())) hop = true; }); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => touch.delete(e.pointerId));
+function hands() { const l = any(LEFT), g = any(RIGHT); const ts = [...touch.values()]; const j = hop, z = zap; hop = zap = false; return { x: l || g ? g - l : steer(ts, performance.now()), brake: any(DOWN) || ts.length > 1, tuck: any(UP), jump: j, item: z }; }
 
 let finish = 0;
 function results() {
