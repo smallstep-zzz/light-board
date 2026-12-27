@@ -4,8 +4,8 @@ import { ACT, at, layout, roadY, slopeX, slopeY } from "./track.js";
 import { pilot, start, step } from "./play.js";
 import { STAGES } from "./acts.js";
 import { U, buildWorld, setAct } from "./world.js";
-import { buildRider } from "./rider.js";
-import { buildFx } from "./fx.js";
+import { buildRider } from "./rider.js?v=6";
+import { buildFx } from "./fx.js?v=6";
 import { buildPost } from "./post.js";
 import { buildAudio } from "./audio.js";
 import { buildShow } from "./show.js";
@@ -15,7 +15,7 @@ const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.m
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + STAGES[k].key : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
 const store = { get: (k = stage) => { try { return +localStorage.getItem(bestKey(k)) || 0; } catch { return 0; } }, set: (v) => { try { localStorage.setItem(bestKey(stage), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
 const r = new T.WebGLRenderer({ canvas: $("canvas"), antialias: false, powerPreference: "high-performance" }); r.autoClear = false; r.setClearColor(0, 1);
-const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb`), [gr, gb, ...gp] = await Promise.all(["rider", "board", "props", "vegas", "alley"].map(load));
+const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb`), [gr, gb, ...gp] = await Promise.all(["rider-fit", "board", "props", "vegas", "alley"].map(load));
 const world = buildWorld(gp.map((g) => g.scene)), show = buildShow(world, calm), rider = buildRider(gr, gb), fx = buildFx(calm), post = buildPost(r, world.tri), audio = buildAudio(), cam = new T.PerspectiveCamera(66, 1, .1, 1200); fx.scene.add(rider.root);
 
 let scale = Math.min(devicePixelRatio, 1.5);
@@ -106,5 +106,5 @@ let lastT = 0; r.setAnimationLoop((now) => {
   const dt = (now - lastT) / 1000; lastT = now; if (dev.hold) return; if (mode !== "pause") frame(cl(dt, .001, .05)); draw(); ui();
   quality(dt);
 });
-if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, audioParts: () => import("./music.js"), state: () => ({ p, scale, settled, avg, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, setScale(v) { scale = v; settled = true; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
+if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, audioParts: () => import("./music.js"), state: () => ({ p, rider, scale, settled, avg, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, setScale(v) { scale = v; settled = true; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
 pick(0); fresh(60); document.body.dataset.mode = "title";

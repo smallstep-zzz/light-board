@@ -40,6 +40,8 @@ export function buildRider(riderGltf, boardGltf) {
     const mid = a.clone().addScaledVector(d, x).addScaledVector(pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), h); bone(up1, a, mid, ref); bone(up2, mid, end, ref); return end;
   };
 
+  const SH = Math.abs(B.upperArmL.b.position.z), fit = SH > .2;   // 어깨 너비는 모델이 정한다. 넓은 체격은 목도리를 두르지 않는다
+
   // 보드
   const board = new T.Group(); yaw.add(board); const lit = {}, bm = (e, dark) => new T.ShaderMaterial({ uniforms: { ...U, uE: { value: e } }, vertexShader: `varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vC=vec3(${dark});gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: COMMON + `void main(){setW(uPS.x);gl_FragColor=vec4(body(vC,2.)+uE,1.);}` });
   const get = (n) => boardGltf.scene.getObjectByName(n).geometry, part = (n, dark = ".02") => { const e = new T.Vector3(); lit[n] = e; const m = new T.Mesh(get(n), bm(e, dark)); board.add(m); return m; };
@@ -51,11 +53,11 @@ export function buildRider(riderGltf, boardGltf) {
     fragmentShader: COMMON + `varying vec2 vK;void main(){setW(uPS.x);vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,cameraPosition-vP)<0.)n=-n;float rib=.82+.18*sin(vK.y*40.),end=smoothstep(.70,.71,vK.x)*smoothstep(.95,.94,vK.x)*step(.5,fract(vK.x*14.));vec3 a=mix(vec3(.62,.24,.03),vec3(.80,.74,.62),end)*rib;gl_FragColor=vec4(bodyN(a,0.,n),1.);}` });
   const SEG = .068, tails = [[-.045, 9], [.05, 7]].map(([off, n]) => { const g = new T.BufferGeometry(), k = []; for (let i = 0; i < n; i++) k.push(i / (n - 1), 0, i / (n - 1), .5, i / (n - 1), 1);
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 9), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute("k", new T.BufferAttribute(new Float32Array(k), 2)); g.setIndex(Array.from({ length: n - 1 }, (_, i) => [0, 1].map((q) => { const a = i * 3 + q; return [a, a + 1, a + 3, a + 1, a + 4, a + 3]; })).flat(2));
-    const m = new T.Mesh(g, knit); m.frustumCulled = false; root.add(m); return { off, n, g, p: Array.from({ length: n }, (_, i) => V(off, 1.4 - i * SEG, .2)), v: Array.from({ length: n }, () => V()) }; });
+    const m = new T.Mesh(g, knit); m.frustumCulled = false; root.add(m); return { off, n, g, m, p: Array.from({ length: n }, (_, i) => V(off, 1.4 - i * SEG, .2)), v: Array.from({ length: n }, () => V()) }; });
   const wg = new T.TorusGeometry(.082, .040, 10, 28); { const a = wg.attributes.position, k = []; for (let i = 0; i < a.count; i++) { const an = Math.atan2(a.getY(i), a.getX(i)), f = 1 + .10 * Math.sin(an * 5 + a.getZ(i) * 40); a.setXYZ(i, a.getX(i) * f * 1.05, a.getY(i) * f, a.getZ(i) * 1.35 + .012 * Math.sin(an * 2)); k.push(.2, an); } wg.setAttribute("k", new T.BufferAttribute(new Float32Array(k), 2)); wg.rotateX(Math.PI / 2); }
-  const wrap = new T.Mesh(wg, knit); yaw.add(wrap);
+  const wrap = new T.Mesh(wg, knit); yaw.add(wrap); wrap.visible = !fit; for (const q of tails) q.m.visible = !fit;
 
-  const st = { crouch: .4, lean: 0, yaw: 0, tuck: 0, air: 0, bump: 0, bumpV: 0, hurt: 0, rest: 0 }, hL = V(.2, 1, -.5), hR = V(.1, 1, .5), m4 = new T.Matrix4(), pos = V();
+  const st = { crouch: .4, lean: 0, yaw: 0, tuck: 0, air: 0, bump: 0, bumpV: 0, hurt: 0, rest: 0, held: 0, plant: 0 }, hL = V(.2, 1, -.5), hR = V(.1, 1, .5), m4 = new T.Matrix4(), pos = V();
   const api = { root, lit, board, pos, st, wheelWorld: [V(), V()], handWorld: [V(), V()] };
   api.update = (p, input, dt, t) => {
     const slide = p.slide, turn = p.steer, rush = p.rush * (1 - st.rest), surge = cl(p.rushV / 2.9, -1, 1), kickUp = Math.max(0, surge);   // surge: 힘이 붙는 순간 +, 빠지는 순간 -
@@ -63,19 +65,22 @@ export function buildRider(riderGltf, boardGltf) {
     st.hurt = ease(st.hurt, 0, 2.4, dt); st.tuck = ease(st.tuck, input.tuck || p.boost > 0 || p.burst > 0 ? 1 : 0, 5, dt); st.air = ease(st.air, p.air && p.airT > .12 ? 1 : 0, 8, dt);
     st.lean = ease(st.lean, cl(p.vu / 11, -1, 1), 9, dt); st.yaw = ease(st.yaw, -turn * (slide * 1.02 + .10) - p.vu * .012, 10, dt);
     st.rest = ease(st.rest, p.done && p.v < 7 ? 1 : 0, 2.2, dt); const rs = st.rest * st.rest * (3 - 2 * st.rest);
-    const c = lerp(cl(.32 + .42 * st.tuck + .34 * slide * Math.abs(turn) + .10 * slide + .20 * st.air + .30 * rush * (1 - st.tuck) + .10 * kickUp + st.bump + Math.sin(t * 7) * .008, .16, .96), .14 + Math.sin(t * 1.7) * .012, rs), jit = Math.sin(t * 47) * .004 * p.v / 40 * (1 + rush);
+    const c = lerp(cl(.30 * Math.abs(st.plant) + .32 + .42 * st.tuck + .34 * slide * Math.abs(turn) + .10 * slide + .20 * st.air + .30 * rush * (1 - st.tuck) + .10 * kickUp + st.bump + Math.sin(t * 7) * .008, .16, .96), .14 + Math.sin(t * 1.7) * .012, rs), jit = Math.sin(t * 47) * .004 * p.v / 40 * (1 + rush);
+    // 땅 짚기: 미끄러지며 돌거나 한쪽으로 끝까지 꺾은 채 버티면 안쪽 손이 땅에 닿는다. plant의 부호는 도는 쪽(+ 오른쪽)
+    st.held = Math.abs(turn) > .8 && !p.air ? st.held + dt : 0; const dig = !p.air && !p.done && p.v > 9 && ((slide > .4 && Math.abs(turn) > .35) || st.held > .12);
+    st.plant = ease(st.plant, dig ? Math.sign(turn) : 0, dig ? 9 : 6, dt); const pl = Math.abs(st.plant), sg = Math.sign(st.plant) || 1;
     // 길에 맞춰 세운다
     const k = slopeX(p.s), f = V(k, p.air ? lerp(slopeY(p.s), .05, st.air * .5) : slopeY(p.s) + (p.onRamp ? .32 : 0), -1).normalize(), x = V().crossVectors(f, up).normalize(), y = V().crossVectors(x, f);
     root.quaternion.setFromRotationMatrix(m4.makeBasis(x, y, f.clone().negate())); root.position.set(...at(p.s, p.u, p.h + .01)); pos.copy(root.position);
-    const lean = st.lean * (.22 + .30 * slide); roll.rotation.z = -lean + Math.sin(t * 31) * .10 * st.hurt; yaw.rotation.y = st.yaw + p.spin * -1; yaw.rotation.x = .13 * kickUp * (1 - st.air); yaw.position.y = .05 * kickUp * (1 - st.air);   // 앞머리가 들리며 튀어 나간다
+    const lean = st.lean * (.22 + .30 * slide) * (1 - .45 * pl) + st.plant * .12; roll.rotation.z = -lean + Math.sin(t * 31) * .10 * st.hurt; yaw.rotation.y = st.yaw + p.spin * -1; yaw.rotation.x = .13 * kickUp * (1 - st.air); yaw.position.y = .05 * kickUp * (1 - st.air);   // 앞머리가 들리며 튀어 나간다
     board.position.y = jit; board.rotation.x = p.air ? -.10 * st.air : 0; board.rotation.z = -st.lean * .10;
 
     const cs = Math.cos(st.yaw), sn = Math.sin(st.yaw), fwd = V(sn, 0, -cs), side = V(cs, 0, sn);      // 보드 틀에서 본 진행 방향과 오른쪽
-    const aL = V(-.07, .235 + jit, -.27), aR = V(-.07, .235 + jit, .27), inn = side.clone().multiplyScalar(st.lean * (.10 + .20 * slide)), add = (o, ...vs) => { const q = o.clone(); for (const [v, k] of vs) q.addScaledVector(v, k); return q; };
+    const aL = V(-.07, .235 + jit, -.27), aR = V(-.07, .235 + jit, .27), inn = side.clone().multiplyScalar(st.lean * (.10 + .20 * slide) * (1 - pl) + st.plant * .40), add = (o, ...vs) => { const q = o.clone(); for (const [v, k] of vs) q.addScaledVector(v, k); return q; };
     const tk = 1 - (1 - st.tuck) * (1 - rush);
     // 엉덩이는 발 위에 두고, 가슴은 진행 방향으로 연다
-    const pel = add(V(-.03 - .08 * c, 1.065 - .47 * c, .02), [inn, 1], [fwd, .05 * (1 - rs) - .11 * surge + .05 * rush]), dir1 = add(V(.05 + .16 * c, 1, 0), [fwd, (.08 + .26 * tk) * (1 - rs) - .10 * surge]).normalize(), wa = add(pel, [dir1, .18]);
-    const dir2 = add(V(.07 + .28 * c, 1, 0), [fwd, (.12 + .74 * tk) * (1 - rs) - .16 * surge], [side, -st.lean * .22 * (1 - slide)]).normalize(), neck = add(wa, [dir2, .37]);
+    const pel = add(V(-.03 - .08 * c, 1.065 - .47 * c, .02), [inn, 1], [fwd, .05 * (1 - rs) - .11 * surge + .05 * rush]), dir1 = add(V(.05 + .16 * c, 1, 0), [fwd, (.08 + .26 * tk) * (1 - rs) - .10 * surge], [side, st.plant * .55]).normalize(), wa = add(pel, [dir1, .18]);
+    const dir2 = add(V(.07 + .28 * c, 1, 0), [fwd, (.12 + .74 * tk) * (1 - rs) - .16 * surge], [side, -st.lean * .22 * (1 - slide) * (1 - pl) + st.plant * .95]).normalize(), neck = add(wa, [dir2, .37]);
     const tw = lerp(.80 + .20 * slide, .45, rs), face = add(V(Math.cos(tw), 0, 0), [fwd, Math.sin(tw)]).normalize(), left = V().crossVectors(up, face).normalize();
     const facB = add(face, [dir2, -face.dot(dir2)]).normalize(); left.addScaledVector(dir2, -left.dot(dir2)).normalize();
     bone("pelvis", pel, wa, add(V(1, 0, 0), [fwd, .30])); bone("chest", wa, neck, facB);
@@ -84,15 +89,18 @@ export function buildRider(riderGltf, boardGltf) {
     limb("thighL", "shinL", hp.clone().add(hipA), aL, .4219, .412, V(1, .1, -.22), V(1, 0, -.25)); limb("thighR", "shinR", hp.clone().sub(hipA), aR, .4219, .412, V(1, .1, .08), V(1, 0, .1));
     bone("footL", aL, aL.clone().add(V(.135, -.06, -.10)), up); bone("footR", aR, aR.clone().add(V(.168, -.06, .03)), up);
     // 손: 늘어뜨려 균형을 잡는다 → 빠르면 등 뒤로 모은다 → 미끄러질 때 안쪽 손이 땅을 스친다
-    const sL = add(neck, [dir2, -.07], [left, .185]), sR = add(neck, [dir2, -.07], [left, -.185]), sway = Math.sin(t * 2.6) * .015, bal = Math.abs(st.lean) * (1 - slide);
+    const sL = add(neck, [dir2, -.07], [left, SH]), sR = add(neck, [dir2, -.07], [left, -SH]), sway = Math.sin(t * 2.6) * .015, bal = Math.abs(st.lean) * (1 - slide);
     const tL = add(sL, [left, lerp(.15, .04, rs) + .16 * bal], [face, .10], [up, lerp(-.43, -.505, rs) + .16 * bal + sway]), tR = add(sR, [left, -lerp(.17, .04, rs) - .16 * bal], [face, .05], [up, lerp(-.43, -.505, rs) + .16 * bal - sway]);
     const bk = add(wa, [face, -.19], [up, .02]); tL.lerp(add(bk, [left, .05]), st.tuck * .92 * (1 - st.air)); tR.lerp(add(bk, [left, -.05], [up, -.04]), st.tuck * .92 * (1 - st.air));
     const sweep = rush * (1 - st.air), shiver = Math.sin(t * 39) * .008 * rush; tL.lerp(add(sL, [fwd, -.40], [left, .20], [up, -.16 + shiver]), sweep); tR.lerp(add(sR, [fwd, -.40], [left, -.20], [up, -.16 - shiver]), sweep);   // 번개: 두 팔을 뒤로 젖혀 바람을 가른다
-    const low = slide * cl(Math.abs(turn) * 1.6 - .5, 0, 1), g = add(V(0, .16, 0), [side, Math.sign(turn) * .62]); if (turn > 0) { tL.lerp(add(g, [fwd, .12]), low); tR.lerp(add(sR, [left, -.40], [up, -.08]), low); } else { tR.lerp(add(g, [fwd, -.15]), low); tL.lerp(add(sL, [left, .38], [up, -.12]), low); }
+    // 아래로 내려온 어깨 쪽 손이 짚는다(오른쪽으로 돌면 뒷손, 왼쪽이면 앞손). 짚는 손은 실제 길 위의 한 점으로, 바깥 손은 위로 뻗어 균형을 잡는다
+    const inner = sg > 0 ? tR : tL, outer = sg > 0 ? tL : tR, sIn = sg > 0 ? sR : sL, sOut = sg > 0 ? sL : sR, o = sg > 0 ? 1 : -1;
+    yaw.updateMatrix(); roll.updateMatrix(); const flat = m4.multiplyMatrices(roll.matrix, yaw.matrix), g = sIn.clone().applyMatrix4(flat); g.x += sg * .16; g.y = .075; g.z -= .06; g.applyMatrix4(flat.clone().invert());
+    inner.lerp(g, pl); outer.lerp(add(sOut, [left, .30 * o], [up, .30]), pl);
     tR.lerp(add(sR, [left, -.36], [up, -.20]), st.air); tL.lerp(add(sL, [left, .36], [up, -.16]), st.air);
     const q = 1 - Math.exp(-13 * dt); hL.lerp(tL, q); hR.lerp(tR, q);
     const wL = limb("upperArmL", "foreArmL", sL, hL, .2793, .2581, add(V(0, -.35, 0), [face, -1], [left, .45]), facB), wR = limb("upperArmR", "foreArmR", sR, hR, .2793, .2581, add(V(0, -.35, 0), [face, -1], [left, -.45]), facB);
-    const ha = (n, s, w) => { const e = w.clone().sub(s).normalize(); bone(n, w, w.clone().add(e.multiplyScalar(.15)).add(V(0, -.03, 0)), facB); }; ha("handL", sL, wL); ha("handR", sR, wR);
+    const palm = add(V(0, -.10, 0), [side, sg * .55], [fwd, -.6]).normalize(), ha = (n, s, w, k) => { const e = w.clone().sub(s).normalize().multiplyScalar(.15).add(V(0, -.03, 0)).lerp(palm.clone().multiplyScalar(.15), k); bone(n, w, w.clone().add(e), facB); }; ha("handL", sL, wL, sg < 0 ? pl : 0); ha("handR", sR, wR, sg > 0 ? pl : 0);   // 짚은 손바닥은 뒤로 눕는다
     for (const w of wheels) w.rotation.x -= p.v * dt / .067;
 
     // 목도리 자락: 바람은 속도의 제곱으로 세지고, 몸통 안으로 파고들지 않는다
