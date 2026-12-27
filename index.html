@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>빛비탈</title>
+<title>LightFall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23070a1c'/><path d='M4 8 28 24' stroke='%23ff5a14' stroke-width='4'/><circle cx='23' cy='10' r='4' fill='%233fd9ff'/></svg>">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#04061a;color:#eef6ff;font:500 16px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none}
@@ -44,9 +44,9 @@ input{font:inherit;font-size:17px;color:#eef6ff;background:#04061a;border:1.5px 
 #err{position:fixed;inset:auto 24px 24px;color:#ffb02e}
 </style>
 <body data-mode="load">
-<canvas aria-label="빛비탈 게임 화면"></canvas>
+<canvas aria-label="LightFall 게임 화면"></canvas>
 <div id="hud"><div id="cap" role="status"></div><div id="speed" class="num"><span id="spd">0</span><small>km/h</small></div><div id="light" class="num"><span id="got">0</span></div><div id="alt"><i></i></div><button id="pocket" data-n="0" aria-label="번개 쓰기" tabindex="-1"><span id="fill"><i></i></span><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M12 0 2 15h6L5 28 18 10h-7l5-10z"/></svg><span class="keyb">Shift</span></button></div>
-<section id="title"><h1>빛비탈</h1><div class="row"><div><div id="stages" role="group" aria-label="스테이지"></div><div class="more"><button class="go" id="go"><span>내려가기</span></button><button id="ranks">순위 보기</button></div></div>
+<section id="title"><h1>LightFall</h1><div class="row"><div><div id="stages" role="group" aria-label="스테이지"></div><div class="more"><button class="go" id="go"><span>내려가기</span></button><button id="ranks">순위 보기</button></div></div>
 <dl class="keys keyb"><dt>← →</dt><dd>기울이기</dd><dt>↓ 누른 채 ← →</dt><dd>미끄러지기, 놓으면 가속</dd><dt>스페이스</dt><dd>뛰어넘기</dd><dt>↑</dt><dd>몸 낮춰 빠르게</dd><dt>Shift</dt><dd>번개 쓰기, 잠깐 광속</dd><dt>빛 50개</dt><dd>번개 하나 채워짐</dd></dl>
 <dl class="keys touch"><dt>대고 좌우로</dt><dd>손가락 따라 움직이기</dd><dt>두 손가락</dt><dd>미끄러지기, 놓으면 가속</dd><dt>위로 밀기</dt><dd>뛰어넘기</dd><dt>아래 번개</dt><dd>잠깐 광속</dd><dt>빛 50개</dt><dd>번개 하나 채워짐</dd></dl></div></section>
 <section id="paused"><h2>멈춤</h2><button class="go" id="resume"><span>이어서 타기</span></button></section>
