@@ -2,10 +2,10 @@
 import { HALF, KIND, bend, slopeX, slopeY } from "./track.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const GRAV = 20;
-export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [] });
+export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [] });
 const rampH = (x) => { const t = (x + 2.6) / 5.2; return .02 + t ** 1.9 * 1.15; };
 
-export const POCKET = 3, TURBO = 2.6;
+export const POCKET = 3, TURBO = 2.6, FILL = 50;   // FILL: 번개 하나가 되는 빛의 수
 /** input: { x: -1..1, brake, tuck, jump, item } */
 export function step(p, L, input, dt) {
   p.ev = []; p.t += dt;
@@ -68,10 +68,11 @@ export function step(p, L, input, dt) {
   while (p.oi < L.orbs.length && L.orbs[p.oi].s < p.s - 3) p.oi++;
   for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7; i++) {
     const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7) continue;
-    if (Math.abs(o.u - p.u) < 1.15 && Math.abs(o.h - .7 - p.h) < 1.5) { o.taken = true; p.got++; p.light += .022; p.ev.push({ e: "orb", o }); }
+    if (Math.abs(o.u - p.u) < 1.15 && Math.abs(o.h - .7 - p.h) < 1.5) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + 1); p.light += .022; p.ev.push({ e: "orb", o }); }
   }
   while (p.ii < L.items.length && L.items[p.ii].s < p.s - 3) p.ii++;
   for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item" }); } }
+  if (p.gauge >= FILL && p.items < POCKET) { p.gauge = 0; p.items++; p.ev.push({ e: "item" }); }   // 주머니가 차 있으면 가득 찬 채 기다렸다가, 하나 쓰면 채워진다
   if (p.light >= 1) { p.light = 0; p.burst = 3.2; p.ev.push({ e: "burst" }); }
   if (!p.done && p.s >= L.len) { p.done = true; p.ev.push({ e: "finish" }); }
 }

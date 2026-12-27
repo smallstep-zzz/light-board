@@ -1,7 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
 import { ACT, at, layout, roadY, slopeX, slopeY } from "./track.js";
-import { pilot, start, step } from "./play.js";
+import { FILL, pilot, start, step } from "./play.js?v=8";
 import { STAGES } from "./acts.js";
 import { U, buildWorld, setAct } from "./world.js";
 import { buildRider } from "./rider.js?v=7";
@@ -92,8 +92,8 @@ function frame(dt) {
   audio.update(p, playing);
 }
 const draw = () => post.draw(world.envMat, world.scene, fx.scene, cam);
-let hud = 0; const spd = $("#spd"), got = $("#got"), alt = $("#alt i");
-function ui() { if (++hud % 4) return; spd.textContent = Math.round(p.v * 2.1); got.textContent = p.got; const pk = $("#pocket"); if (pk.dataset.n != p.items) pk.dataset.n = p.items; pk.classList.toggle("hot", p.turbo > 0); alt.style.transform = `translateY(${cl(p.s / L.len, 0, 1) * 100}%)`; }
+let hud = 0; const spd = $("#spd"), got = $("#got"), alt = $("#alt i"), fill = $("#fill i");
+function ui() { if (++hud % 4) return; spd.textContent = Math.round(p.v * 2.1); got.textContent = p.got; const pk = $("#pocket"); if (pk.dataset.n != p.items) pk.dataset.n = p.items; pk.classList.toggle("hot", p.turbo > 0); fill.style.transform = `scaleX(${p.gauge / FILL})`; fill.classList.toggle("full", p.gauge >= FILL); alt.style.transform = `translateY(${cl(p.s / L.len, 0, 1) * 100}%)`; }
 
 // 줄여도 빨라지지 않으면 화면 주사율이나 창 상태 탓이므로 되돌리고 더 건드리지 않는다
 let avg = 1 / 60, held = 0, before = 0, settled = false;
