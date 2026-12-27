@@ -34,7 +34,7 @@ button:focus-visible{outline:3px solid #ffb02e;outline-offset:4px}
 #place{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0 0 14px;font-size:20px;min-height:1.6em;text-shadow:0 1px 10px #04061a}#place button{border-bottom:2px solid #ffb02e;padding:4px 0}#place b{font-weight:800;color:#ffc832}
 [hidden]{display:none!important}
 dialog{width:min(520px,100vw - 24px);max-width:none;height:min(760px,100dvh - 24px);max-height:none;margin:auto;padding:0;border:0;background:#0a0f2b;color:#eef6ff}dialog::backdrop{background:#04061ab8}dialog[open]{display:flex;flex-direction:column}
-dialog h2{font-size:26px;letter-spacing:-.02em}dialog header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px}dialog header button{padding:10px 0 10px 16px}#sheet{overflow-y:auto;overscroll-behavior:contain;padding:0 20px 20px;flex:1}
+dialog h2{font-size:26px;letter-spacing:-.02em}dialog header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px}dialog header button{padding:10px 0 10px 16px}dialog footer{padding:7px 20px 9px;font-size:11px;line-height:1.4;opacity:.6}dialog footer a{color:inherit}#sheet{overflow-y:auto;overscroll-behavior:contain;padding:0 20px 20px;flex:1}
 dialog p{margin:8px 0}dialog small,.dim{opacity:.75;font-size:14px}.dim a{color:inherit}.line{display:flex;gap:10px;align-items:center}.line input{flex:1}
 input{font:inherit;font-size:17px;color:#eef6ff;background:#04061a;border:1.5px solid #eef6ff66;border-radius:0;padding:10px 12px;min-width:0;width:100%;-webkit-user-select:text;user-select:text}input:focus-visible{outline:3px solid #ffb02e;outline-offset:1px}
 #who{padding:4px 0 10px}#who label{display:block;font-weight:700;margin-bottom:6px}#send{background:#ffc832;color:#070a1c;font-weight:800;padding:11px 20px;white-space:nowrap}#send:disabled{opacity:.5}#said{color:#ffb02e;min-height:0}
@@ -55,8 +55,8 @@ input{font:inherit;font-size:17px;color:#eef6ff;background:#04061a;border:1.5px 
 <form id="who" hidden><label for="name"><span id="mine"></span>, 이름 (15글자까지)</label><div class="line"><input id="name" maxlength="15" autocomplete="nickname" enterkeyhint="done"><button id="send">남기기</button></div><p id="said" role="alert"></p><p class="dim">이름과 동네는 누구나 볼 수 있습니다. 같은 동네에서 같은 이름은 가장 빠른 기록만 남습니다.</p></form>
 <div class="line"><span class="dim">동네</span><b id="home-name"></b><button class="link" id="dong-open"></button><button class="link" id="dong-none">지우기</button></div>
 <div id="pick" hidden><p><input id="dong" aria-label="동네 찾기" placeholder="동 이름 (예: 역삼동)" autocomplete="off"></p><ul id="found"></ul></div>
-<div id="tabs" role="group" aria-label="순위 범위"></div><p id="note" role="status"></p><ol id="list"></ol>
-<p class="dim">동네 이름: 통계청 <a href="https://sgis.kostat.go.kr" target="_blank" rel="noopener">SGIS</a> 행정동 자료(공공누리 제1유형)를 가공한 <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>(CC BY 4.0)에서 이름만 옮김</p></div></dialog>
+<div id="tabs" role="group" aria-label="순위 범위"></div><p id="note" role="status"></p><ol id="list"></ol></div>
+<footer>동네 이름: 통계청 <a href="https://sgis.kostat.go.kr" target="_blank" rel="noopener">SGIS</a> 행정동 자료(공공누리 제1유형)를 가공한 <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>(CC BY 4.0)에서 이름만 옮김</footer></dialog>
 <button id="mute">소리 끄기</button><p id="err" role="alert"></p>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","./js/track.js":"./js/track.js?v=11","./js/play.js":"./js/play.js?v=11","./js/run.js":"./js/run.js?v=11","./js/rank.js":"./js/rank.js?v=11"}}</script>
 <script>addEventListener("error",e=>{err.textContent="게임을 띄우지 못했습니다. "+(e.message||"파일을 불러오지 못했습니다.")});addEventListener("unhandledrejection",e=>{err.textContent="게임을 띄우지 못했습니다. "+e.reason})</script>
