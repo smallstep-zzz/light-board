@@ -9,7 +9,8 @@ const COMMON = lightGLSL + `varying vec3 vP,vN,vC;uniform vec3 uE;uniform float 
 vec3 bodyN(vec3 alb,float gloss,vec3 n){vec3 v=normalize(cameraPosition-vP);vec3 mx=P(5),my=P(6);float nv=max(0.,dot(n,v));
  vec3 c=alb*(env(normalize(n+vec3(0,.35,0)),5.)*1.7*my.y+.03+P(4)*max(0.,dot(n,normalize(P(7))))*.85);
  vec3 r=reflect(-v,n);c+=env(r,3.2)*(pow(1.-nv,2.6)*1.15+.04*gloss);                                   // 하늘빛이 테두리를 친다
- float lamp=pow(max(0.,cos((uPS.x-6.)*.2417)),14.);c+=(alb+.05)*vec3(1.,.55,.18)*lamp*max(0.,n.y*.6+.4)*1.3*(1.-mx.y);   // 지나가는 가로등
+ float lamp=pow(max(0.,cos((uPS.x-6.)*.2417)),14.);c+=(alb+.05)*vec3(1.,.55,.18)*lamp*max(0.,n.y*.6+.4)*1.3*(1.-mx.y)*(1.-P(10).y);   // 지나가는 가로등
+ c+=(alb+.03)*vec3(1.,.86,.64)*uSpot*(max(0.,n.y*.75+.25)*1.5+pow(1.-nv,3.)*.5);                          // 위에서 비추는 조명
  vec3 g=vP-uPl;float dn=max(0.,-n.y*.55+.45);c+=(alb+.04)*uGlow*dn*.85/(dot(g,g)*2.2+.25);c+=(alb+.05)*headCol()*uHead.x*max(0.,-n.z*.5+.1)*.14;c+=(alb+.06)*vec3(1.,.36,.08)*uSpark.w*max(0.,.4-n.y*.4+dot(n,normalize(uSpark.xyz-vP))*.5)*1.6;
  return c;}
 vec3 body(vec3 alb,float gloss){return bodyN(alb,gloss,normalize(vN));}`;

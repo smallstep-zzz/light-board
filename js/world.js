@@ -4,25 +4,26 @@ import { ACT, at, rng, roadY, slopeX, slopeY, trackGLSL } from "./track.js";
 import { noiseGLSL, skyGLSL } from "./sky.js";
 import { STAGES, pack } from "./acts.js";
 
-const v3 = () => Array.from({ length: 10 }, () => new T.Vector3());
+const v3 = () => Array.from({ length: 12 }, () => new T.Vector3());
 export const U = {
   uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uTear: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
   uEnv: { value: null }, uA: { value: v3() }, uB: { value: v3() }, uFront: { value: -1e4 },
   uPl: { value: new T.Vector3() }, uFwd: { value: new T.Vector3(0, 0, -1) }, uPS: { value: new T.Vector4() }, uGlow: { value: new T.Vector3() }, uHead: { value: new T.Vector2() }, uTail: { value: 0 }, uSpark: { value: new T.Vector4() },
+  uDay: { value: 0 }, uSpot: { value: 0 }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
 };
 export const setAct = (slot, a) => pack(a).forEach((v, k) => U[slot].value[k].fromArray(v));
 
 export const lightGLSL = noiseGLSL + trackGLSL + `
-uniform sampler2D uEnv; uniform vec3 uA[10],uB[10]; uniform float uFront,uT,uTail; uniform vec3 uPl,uFwd,uGlow; uniform vec4 uPS,uSpark; uniform vec2 uHead;
+uniform sampler2D uEnv; uniform vec3 uA[12],uB[12]; uniform float uFront,uT,uTail; uniform vec3 uPl,uFwd,uGlow; uniform vec4 uPS,uSpark; uniform vec2 uHead;uniform float uSpot;
 float wv=0.; void setW(float s){wv=1.-smoothstep(uFront-16.,uFront,s);} vec3 P(int i){return mix(uA[i],uB[i],wv);}
 vec3 env(vec3 d,float l){return textureLod(uEnv,vec2(atan(d.x,-d.z)/6.28318+.5,asin(clamp(d.y,-1.,1.))/3.14159+.5),l).rgb;}
 vec3 headCol(){return mix(vec3(.75,.93,1.),vec3(1.,.28,.03),uHead.y);}
 // 보드가 비추는 빛: 전조등, 밑불, 후미등, 불꽃
 vec3 boardLight(vec3 p,vec3 n){vec3 h=uPl+uFwd*.7+vec3(0,.34,0),v=p-h;float d=length(v);vec3 l=v/d;float c=smoothstep(.86,.985,dot(l,uFwd))+.35*smoothstep(.55,.95,dot(l,uFwd))/(1.+d*.2);
   vec3 o=headCol()*uHead.x*c*26./(d*d*.35+14.)*(.35+.65*max(0.,dot(n,-l)));vec3 g=p-uPl-vec3(0,.10,0);o+=uGlow*.30/(dot(g,g)+.09);
-  vec3 r=p-uPl+uFwd*.75-vec3(0,.2,0);o+=vec3(1.,.03,.03)*uTail*.5/(dot(r,r)+.12);vec3 k=p-uSpark.xyz;return o+vec3(1.,.36,.08)*uSpark.w*2.2/(dot(k,k)+.6);}
+  vec3 r=p-uPl+uFwd*.75-vec3(0,.2,0);o+=vec3(1.,.03,.03)*uTail*.5/(dot(r,r)+.12);vec2 z=p.xz-uPl.xz;o+=vec3(1.,.86,.64)*uSpot*smoothstep(3.6,2.3,length(z))*(.25+.75*max(0.,n.y))*3.4;vec3 k=p-uSpark.xyz;return o+vec3(1.,.36,.08)*uSpark.w*2.2/(dot(k,k)+.6);}
 vec3 fogged(vec3 c,vec3 pos,float low){vec3 v=pos-cameraPosition;float d=length(v);v/=d;vec3 m=P(5);float f=1.-exp(-pow(d*m.x,1.35));f=max(f,smoothstep(560.,740.,d));f=clamp(f+low*(1.-exp(-d*m.x*2.5)),0.,1.);
-  vec3 q=normalize(vec3(v.x,max(v.y,.015)+.02,v.z));c=mix(c,env(q,2.6)*.92,f);float e=abs(-pos.z-uFront);return c+(P(2)+.25)*exp(-e*.16)*step(-pos.z,uFront+30.)*.9;}
+  vec3 q=normalize(vec3(v.x,mix(max(v.y,.015)+.02,v.y,P(10).x),v.z));c=mix(c,env(q,2.6)*.92,f);float e=abs(-pos.z-uFront);return c+(P(2)+.25)*exp(-e*.16)*step(-pos.z,uFront+30.)*.9;}
 vec3 heatOn(vec3 pos,vec3 n,float s){float x=fbm(pos*s+vec3(0.,-uT*.25,uT*.1));return heatRamp(x*1.35-.15+n.y*.16);}
 `;
 export const mat = (vs, fs, o = {}) => new T.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: fs, ...o });
@@ -47,10 +48,14 @@ void main(){setW(-vP.z);vec3 n=normalize(vN),v=normalize(cameraPosition-vP);if(d
  float w3=min(vC.r,vC.g);c+=(P(2)*(vC.r-w3)+P(3)*(vC.g-w3)+P(8)*w3)*2.6*mix(1.,.55,mx.y);
  gl_FragColor=vec4(fogged(c,vP,0.),1.);}`;
 
-const ROAD_VS = trackGLSL + `attribute vec2 a;varying vec3 vP;varying vec2 vU;varying vec3 vT;uniform float uBase;
+// 길 옆 땅의 모양. 막마다 land = [왼쪽 벼랑, 오른쪽 벼랑, 평평함, 풀 키]이고, 문 앞뒤에서 이어진다
+const landGLSL = trackGLSL + `uniform vec4 uLand[10];
+vec4 land(float s){float x=s/480.-.5,i=floor(x);return mix(uLand[int(clamp(i,0.,9.))],uLand[int(clamp(i+1.,0.,9.))],smoothstep(.42,.58,x-i));}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(fract(sin(i*91.7)*4375.5),fract(sin((i+1.)*91.7)*4375.5),f);}
-void main(){float s=uBase+a.y,u=a.x,k=slopeX(s),l=sqrt(1.+k*k),e=max(0.,abs(u)-7.6);float r=n1(s*.021+sign(u)*7.)*n1(u*.05+s*.011);
- float y=roadY(s)-e*.17-e*e*.0004+min(e*.22,14.)*(r*2.4-.5)*smoothstep(0.,30.,e);vec3 p=vec3(roadX(s)+u/l,y,-s+u*k/l);vP=p;vU=vec2(u,s);vT=normalize(vec3(k,slopeY(s),-1.));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+float ground(float s,float u){float e=max(0.,abs(u)-7.6);vec4 g=land(s);float r=n1(s*.021+sign(u)*7.)*n1(u*.05+s*.011),c=u<0.?g.x:g.y,k=max(0.,e-3.-4.*r);
+ return roadY(s)-(e*.17+e*e*.0004)*(1.-g.z)-g.z*max(0.,e-80.)*.28+min(e*.22,14.)*(r*2.4-.5)*smoothstep(0.,30.,e)*(1.-g.z*.85)*(1.-c)-c*(k*.9+k*k*.05);}`;
+const ROAD_VS = landGLSL + `attribute vec2 a;varying vec3 vP;varying vec2 vU;varying vec3 vT;uniform float uBase;
+void main(){float s=uBase+a.y,u=a.x,k=slopeX(s),l=sqrt(1.+k*k);float y=ground(s,u);vec3 p=vec3(roadX(s)+u/l,y,-s+u*k/l);vP=p;vU=vec2(u,s);vT=normalize(vec3(k,slopeY(s),-1.));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 const ROAD_FS = lightGLSL + `varying vec3 vP,vT;varying vec2 vU;
 void main(){float u=vU.x,s=vU.y,au=abs(u);setW(s);vec3 mx=P(5),my=P(6);float d=length(cameraPosition-vP);vec3 v=(cameraPosition-vP)/d;vec3 c;float aa=fwidth(u)*1.2,road=1.-smoothstep(7.6-aa,7.6+aa,au);
  if(road>0.){vec3 X=normalize(cross(vT,vec3(0,1,0)));vec3 n=normalize(cross(X,vT));float near=exp(-d*.05);
@@ -66,9 +71,9 @@ void main(){float u=vU.x,s=vU.y,au=abs(u);setW(s);vec3 mx=P(5),my=P(6);float d=l
   float edge=smoothstep(.075+aa,.05,abs(au-7.05));c+=P(2)*edge*2.4;c+=P(2)*exp(-abs(au-7.05)*2.2)*.22;
   float dash=smoothstep(.05+aa,.03,abs(u))*step(.5,fract(s/9.));c+=P(3)*dash*1.1;
   float g=abs(mod(s+240.,480.)-240.);float ch=smoothstep(.22,.12,abs(fract((s-au*.8)/6.)-.5)-.12)*smoothstep(70.,20.,g)*step(au,5.6)*step(1.2,au);c+=P(3)*ch*.55*(.5+.5*sin(uT*9.-s*.25));
- }else{vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(n.y<0.)n=-n;float r=vn(vP.xz*.35),r2=vn(vP.xz*1.7);
-  c=mix(P(0),P(1),.25+.5*r)*(env(vec3(0,1,0),6.)*1.0*my.y+P(4)*max(0.,dot(n,normalize(P(7))))*1.4)*(.6+.5*r2);c+=env(reflect(-v,n),4.)*pow(1.-max(0.,dot(n,v)),4.)*.35;
-  float ct=abs(fract(vP.y*.34+r*.8)-.5);c+=P(3)*smoothstep(.03+fwidth(vP.y)*.34,.0,ct)*.16*exp(-d*.006);           // 등고선 빛
+ }else{vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(n.y<0.)n=-n;float r=vn(vP.xz*.35),r2=vn(vP.xz*1.7),field=P(10).z;
+  c=mix(P(0),P(1),.25+.5*r)*(env(vec3(0,1,0),6.)*1.0*my.y+P(4)*max(0.,dot(n,normalize(P(7))))*1.4)*(.6+.5*r2);c=mix(c,P(11)*(.55+.6*r2)*(env(vec3(0,1,0),6.)*1.5*my.y+P(4)*.8),field*.85);c+=env(reflect(-v,n),4.)*pow(1.-max(0.,dot(n,v)),4.)*.35;
+  float ct=abs(fract(vP.y*.34+r*.8)-.5);c+=P(3)*smoothstep(.03+fwidth(vP.y)*.34,.0,ct)*.16*exp(-d*.006)*(1.-field);           // 등고선 빛
   if(mx.y>.01)c=mix(c,heatOn(vP,n,.05)*.8,mx.y*smoothstep(.52,.56,vn(vP.xz*.045)));
   if(mx.z>.01)c+=P(2)*caustic(vP.xz*.10,uT)*.30*mx.z;
   vec2 q=vP.xz*.16,k=floor(q);float h=h2(k);float px=max(.10,fwidth(q.x)*1.1);float dot_=smoothstep(px,px*.3,length(fract(q)-.25-.5*h22(k)))*step(h,.30)*min(1.,.02/(px*px));
@@ -103,11 +108,15 @@ export function buildWorld(props) {
   const kinds = { b0: inst(geo("building0"), 40), b1: inst(geo("building1"), 40), b2: inst(geo("building2"), 40), b3: inst(geo("building3"), 40), pole: inst(geo("pole"), 40), t0: inst(geo("tree0"), 60), t1: inst(geo("tree1"), 60),
     tube: inst(tint(new T.CylinderGeometry(.07, .07, 1, 6), [1, 0, .5]), 60), tube2: inst(tint(new T.CylinderGeometry(.07, .07, 1, 6), [0, 1, .5]), 60), ball: inst(tint(new T.IcosahedronGeometry(1, 4), [0, 0, .7]), 60),
     barrier: inst(geo("barrier"), 24), ramp: inst(geo("ramp"), 12), drum: inst(geo("drum"), 24), gate: inst(tint(new T.TorusGeometry(1, .011, 5, 4), [1, 0, .5]), 24) };
-  const many = { casino0: 24, casino1: 24, theatre: 24, pyramid: 10, sign0: 24, sign1: 24, sign2: 24, palm: 60, wheel: 6, arch: 6, farm: 30, villa0: 48, villa1: 48, villa2: 48, villa3: 48, hanok: 24, pojang: 16, lanterns: 24, vending: 24 }; for (const k in many) kinds[k] = inst(geo(k), many[k]);
+  const many = { casino0: 24, casino1: 24, theatre: 24, pyramid: 10, sign0: 24, sign1: 24, sign2: 24, palm: 60, wheel: 6, arch: 6, farm: 30, villa0: 48, villa1: 48, villa2: 48, villa3: 48, hanok: 24, pojang: 16, lanterns: 24, vending: 24, wood0: 220, wood1: 220, woodf: 260, ti0: 400, ti1: 400, rock: 90 }; for (const k in many) kinds[k] = inst(geo(k), many[k]);
   const zig = new T.Shape([[.10, .62], [-.30, -.06], [-.02, -.06], [-.12, -.62], [.30, .12], [.03, .12], [.24, .62]].map((q) => new T.Vector2(...q))); kinds.item = inst(tint(new T.ExtrudeGeometry(zig, { depth: .10, bevelSize: .02, bevelThickness: .02, bevelSegments: 1 }).translate(0, 0, -.05), [.9, .9, 1]), 12);
   const FREE = ["b0", "b1", "b2", "b3", "pole", "t0", "t1", "tube", "tube2", "ball", ...Object.keys(many)]; let acts = STAGES[0].acts; Object.assign(api, { kinds, inst, geo });
   const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), S = new T.Vector3(), V = new T.Vector3();
   const put = api.put = (k, s, u, h, ry, sc, rx = 0, rz = 0) => { const m = kinds[k]; if (m.count >= m.instanceMatrix.count) return; V.set(...at(s, u, h)); E.set(rx, ry - Math.atan(slopeX(s)), rz, "YXZ"); Q.setFromEuler(E); S.setScalar(sc); if (Array.isArray(sc)) S.set(...sc); m.setMatrixAt(m.count++, M.compose(V, Q, S)); };
+  // 셰이더의 ground()와 같은 계산(나무가 없는 80m 밖은 뺐다): 나무 밑동을 땅에 맞춘다
+  const LAND0 = [0, 0, 0, 0], landOf = (i) => acts[Math.max(0, Math.min(acts.length - 1, i))].land || LAND0, fr = (x) => x - Math.floor(x), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const n1 = (x) => { const i = Math.floor(x), f = sm(0, 1, x - i), h = (k) => fr(Math.sin(k * 91.7) * 4375.5); return h(i) + (h(i + 1) - h(i)) * f; };
+  const ground = (s, u) => { const x = s / ACT - .5, i = Math.floor(x), f = sm(.42, .58, x - i), g = landOf(i).map((v, k) => v + (landOf(i + 1)[k] - v) * f), e = Math.max(0, Math.abs(u) - 7.6), r = n1(s * .021 + Math.sign(u) * 7) * n1(u * .05 + s * .011), c = u < 0 ? g[0] : g[1], k = Math.max(0, e - 3 - 4 * r); return -(e * .17 + e * e * .0004) * (1 - g[2]) + Math.min(e * .22, 14) * (r * 2.4 - .5) * sm(0, 30, e) * (1 - g[2] * .85) * (1 - c) - c * (k * .9 + k * k * .05); };
   const PITCH = 13; let last = -1, lastThing = -1;
   // 거리 모양. 앞면이 길을 보게: 오른쪽 0, 왼쪽 반 바퀴
   const SET = {
@@ -123,12 +132,17 @@ export function buildWorld(props) {
       if (r() < .5) put(["villa0", "villa1", "villa3"][Math.floor(r() * 3)], s, side * (24 + r() * 16), r() * 5, face, 1.4 + r() * .4);
       if (r() < .2) put("pojang", s + 3, side * 9.0, 0, face, .72); else if (r() < .3) put("vending", s + (r() - .5) * 8, side * 8.4, 0, 0, .95);
       if (side > 0 && i % 2 === 0) put("pole", s + 6, 8.3, 0, 0, .95); if (side > 0 && m % 2 === 0) put("lanterns", s, 0, .6, 0, [.98, 1, 1]); },
+    dawn(i, side, s0, act, r) { const near = (u, d) => { const s = s0 + r() * PITCH; return [s, side * (u + r() * d)]; }, set = (k, [s, u], z, lift = 0) => { const h = ground(s, u); if (h > -7) put(k, s, u, h + lift, r() * 6.3, z); };
+      const plant = act.plant, coast = act.open && plant === "wood";
+      if (plant === "wood" && !(coast && side < 0)) { for (let n = coast ? 1 : 2; n--;) set(r() < .5 ? "wood0" : "wood1", near(coast ? 17 : 10.5, 6), .62 + r() * .5); for (let n = 2; n--;) set(r() < .5 ? "wood0" : "wood1", near(18, 14), .8 + r() * .5); for (let n = 3; n--;) set("woodf", near(32, 40), .9 + r() * .5); }
+      if (plant === "ti" || (coast && side > 0)) { const z = coast ? .6 : 1; for (let n = coast ? 2 : 5; n--;) set(r() < .5 ? "ti0" : "ti1", near(coast ? 10 : 8.8, 2.6), z * (.8 + r() * .5)); if (!coast) for (let n = 4; n--;) set(r() < .5 ? "ti0" : "ti1", near(12.5, 9), 1.4 + r() * .9); }
+      if (r() < (plant === "rock" || coast ? .55 : .15)) set("rock", near(8.9, 4), .3 + r() * r() * 1.1, -.1); },
   };
   function scenery(base) {
     for (const k of FREE) kinds[k].count = 0;
     for (let i = base - 2; i < base + 46; i++) for (const side of [-1, 1]) {
       const s = i * PITCH, act = acts[Math.max(0, Math.min(acts.length - 1, Math.floor(s / ACT)))], r = rng(i * 77 + side * 13 + 5000), drop = (u) => -(Math.abs(u) - 8) * .17, x = r();
-      if (act.set) { if (i < base + (act.set === "seoul" ? 34 : 46)) SET[act.set](i, side, s, act, r); continue; }
+      if (act.set) { if (i < base + ({ seoul: 34, dawn: act.plant === "wood" && !act.open ? 26 : 34 }[act.set] || 46)) SET[act.set](i, side, s, act, r); continue; }
       if (x < act.town) { const u = side * (11 + r() * 5), far = r(); put("b" + Math.floor(r() * 4), s, u, drop(u) - 2.5 - r() * 3, side > 0 ? 0 : Math.PI, 1); if (far < .6) { const w = side * (34 + r() * 26); put("b" + Math.floor(r() * 4), s, w, drop(w) - 5, side > 0 ? 0 : Math.PI, 1.2 + r() * .7); } }
       else if (r() < act.tree) { const u = side * (10 + r() * 9); put(r() < .5 ? "t0" : "t1", s + r() * 6, u, drop(u) - .3, r() * 6.3, .75 + r() * .7); }
       if (r() < act.tree * .8) { const u = side * (24 + r() * 30); put(r() < .5 ? "t0" : "t1", s + r() * 8, u, drop(u) - 1, r() * 6.3, 1 + r() * .9); }
@@ -152,6 +166,16 @@ export function buildWorld(props) {
   const lines = new T.Mesh(lg, mat(trackGLSL + `attribute vec4 i;uniform vec4 uPS;varying vec2 q;varying float f,vS;varying vec4 j;void main(){j=i;q=position.xy*2.;float s=uPS.x-8.+mod(i.x*300.-uPS.x*(1.+.3*i.y),300.);float len=.6+uPS.z*uPS.z*16.*(.4+i.w);float side=i.z<.5?-1.:1.;float u=side*(8.2+pow(fract(i.z*2.),2.)*46.),h=.4+i.y*i.y*24.;s+=position.y*len;vS=s;
     float k=slopeX(s),l=sqrt(1.+k*k);vec3 p=vec3(roadX(s)+u/l,roadY(s)+h,-s+u*k/l);vec4 c=viewMatrix*vec4(p,1.);c.x+=position.x*(.05+.0016*-c.z);f=smoothstep(300.,170.,s-uPS.x)*smoothstep(.25,.7,uPS.z);gl_Position=projectionMatrix*c;}`,
     lightGLSL + `varying vec2 q;varying float f,vS;varying vec4 j;void main(){setW(vS);vec3 c=j.y<.45?P(2):j.y<.85?P(3):vec3(1.);gl_FragColor=vec4(c*max(0.,1.-abs(q.x))*pow(max(0.,1.-abs(q.y)),1.5)*f*1.5,1.);}`, add)); lines.frustumCulled = false; scene.add(lines);
+  // 풀과 갈대: 한 뭉치에 줄기 다섯. 키는 막의 land가 정한다
+  const RN = 5200, tuft = []; for (let b = 0; b < 5; b++) { const a = b * 1.26 + .4, x = Math.cos(a), z = Math.sin(a), l = .75 + .25 * ((b * 37 % 10) / 10); for (const [w, h] of [[-1, 0], [1, 0], [-.8, .55], [.8, .55], [0, 1]]) tuft.push(x * .10 + w * .028 * -z, h * l, z * .10 + w * .028 * x); }
+  const tg = new T.InstancedBufferGeometry(); tg.setAttribute("position", new T.BufferAttribute(new Float32Array(tuft), 3)); tg.setIndex(Array.from({ length: 5 }, (_, b) => [0, 1, 2, 1, 3, 2, 2, 3, 4].map((k) => k + b * 5)).flat()); tg.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(RN * 4).map(() => lr()), 4)); tg.instanceCount = RN;
+  const reeds = new T.Mesh(tg, mat(landGLSL + `attribute vec4 i;uniform vec4 uPS;uniform float uT;varying vec3 vP;varying float vH,vR;void main(){float s=uPS.x-7.+mod(i.x*170.-uPS.x,170.),d=s-uPS.x,u=(i.z<.5?-1.:1.)*(7.95+pow(i.y,1.7)*30.);float H=land(s).w*(.65+.7*i.w)*smoothstep(163.,115.,d)*(1.+.25*pow(i.y,1.7));
+    float k=slopeX(s),l=sqrt(1.+k*k);vec3 p=vec3(roadX(s)+u/l,ground(s,u)-.05,-s+u*k/l);float h=position.y;vec3 q=position;q.xz=mat2(cos(i.w*6.3),-sin(i.w*6.3),sin(i.w*6.3),cos(i.w*6.3))*q.xz*(1.+h*2.2)*(.6+H*.6);
+    float g=sin(uT*1.7+s*.13+u*.2)*.16+sin(uT*3.9+i.x*60.)*.05+.10,wake=exp(-d*d*.02)*exp(-(abs(u)-7.)*.5)*uPS.z;q.x+=(g+sign(u)*wake*.7)*h*h*H;p+=vec3(q.x,h*H*(1.-wake*.3),q.z);vP=p;vH=h;vR=i.w;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    lightGLSL + `varying vec3 vP;varying float vH,vR;void main(){setW(-vP.z);vec3 my=P(6),alb=P(11)*(.35+.9*vH)*(.7+.6*vR);vec3 v=normalize(vP-cameraPosition);vec3 c=alb*(env(vec3(0,1,0),6.)*1.5*my.y+P(4)*(.55+1.3*pow(max(0.,dot(v,normalize(P(7)))),3.)*vH));c+=boardLight(vP,vec3(0,1,0))*(alb*1.6+.012)*(.3+.7*vH);gl_FragColor=vec4(fogged(c,vP,0.),1.);}`, { side: T.DoubleSide })); reeds.frustumCulled = false; reeds.visible = false; scene.add(reeds);
+  // 무대 조명: 위에서 라이더를 따라오는 빛기둥
+  const beam = new T.Mesh(new T.CylinderGeometry(.35, 1, 1, 40, 1, true).translate(0, .5, 0), mat(`uniform vec3 uPl;uniform float uT;varying vec3 vP,vN;varying float vY;void main(){vec3 p=position;vY=p.y;p.xz*=2.7;p.y=p.y*17.-.2;p.x+=vY*sin(uT*.45)*2.2;p.z-=vY*2.5;p+=uPl;vP=p;vN=normalize(vec3(normal.x,.15,normal.z));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    lightGLSL + `varying vec3 vP,vN;varying float vY;void main(){vec3 v=normalize(cameraPosition-vP);float e=pow(abs(dot(normalize(vN.xz),normalize(v.xz))),2.2),n=.7+.6*vn(vec2(vP.x*.5+uT*.3,vP.y*.35-uT*.2));gl_FragColor=vec4(vec3(1.,.86,.64)*e*n*uSpot*(.07+.38*vY*vY)*smoothstep(1.,.75,vY)*smoothstep(1.2,4.5,distance(cameraPosition,vP)),1.);}`, { ...add, side: T.DoubleSide })); beam.frustumCulled = false; scene.add(beam);
   // 물고기 떼와 고래
   U.uFish = { value: new T.Vector4(0, 0, 0, 0) }; const FN = 1700, fg = new T.InstancedBufferGeometry(); fg.setAttribute("position", new T.BufferAttribute(new Float32Array([0, 0, -.5, .06, .13, 0, .06, -.13, 0, -.06, .13, 0, -.06, -.13, 0, 0, 0, .34, 0, .15, .55, 0, -.15, .55]), 3)); fg.setIndex([0, 1, 2, 0, 4, 3, 0, 3, 1, 0, 2, 4, 1, 5, 2, 3, 4, 5, 1, 3, 5, 2, 5, 4, 5, 6, 7]);
   fg.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(FN * 4).map(() => lr()), 4)); fg.instanceCount = FN;
@@ -163,8 +187,9 @@ export function buildWorld(props) {
   const whale = new T.Mesh(geo("whale"), mat(PROP_VS.replace("vec4 w=m*", "vec3 position=position;position.y+=sin(uT*1.1-position.z*.16)*(.35+.10*max(0.,-position.z)*.6);position.y+=sin(uT*1.1+.6)*max(0.,abs(position.x)-2.4)*.22*step(-3.,position.z);vec4 w=m*"), PROP_FS, { vertexColors: true, side: T.DoubleSide })); whale.frustumCulled = false; whale.visible = false; scene.add(whale);
 
   /** 매 순간: 창을 옮기고 보이는 것만 다시 놓는다 */
-  api.stage = (k) => { acts = STAGES[k].acts; [sky.material, api.envMat] = skyOf(k); last = -1; };
+  api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); [sky.material, api.envMat] = skyOf(k); last = -1; };
   api.update = (p, L, act, local, camera) => {
+    const spot = (i) => acts[Math.min(acts.length - 1, i)].spot || 0; U.uDay.value = p.s / ACT; U.uSpot.value = spot(act) + (spot(act + 1) - spot(act)) * sm(ACT - 120, ACT, local); beam.visible = U.uSpot.value > .01;
     U.uBase.value = Math.floor(p.s / 8) * 8;
     const b = Math.floor(p.s / PITCH); if (b !== last) { last = b; scenery(b); gates(p.s); }
     kinds.barrier.count = kinds.ramp.count = kinds.drum.count = 0;

@@ -122,20 +122,57 @@ vec3 sRabbit(vec3 d,float az){float y=d.y;vec3 c=mix(vec3(.62,.17,.16),vec3(.17,
   for(int i=0;i<4;i++){float f=float(i),k=7.+f*6.;vec2 u=vec2(az*k+f*3.1,y*k-uT*(.20+.05*f)),id=floor(u);float h=h2(id+f*17.);if(h<.30){vec2 q=fract(u)-.5-(h22(id)-.5)*.45;q.x+=.06*sin(uT+h*40.);float b=smoothstep(.17,.10,length(q*vec2(1.25,1.)));c+=vec3(1.,.42,.09)*(b*(1.3-1.2*q.y*3.)+.16*exp(-dot(q,q)*22.))*(1.1-f*.16)*smoothstep(.02,.10,y)*(.8+.2*sin(uT*5.+h*80.));}}
   c=mix(c,vec3(.03,.012,.075),seoulHill(az,y));c+=AMB*1.3*smoothstep(.012,.0,length(vec2(az-.42,(y-.207)*1.2)));return c;}
 `;
+const DAWN = `
+uniform float uDay;
+const vec3 T0=vec3(.024,.046,.052),T1=vec3(.085,.155,.16),PEA=vec3(1.25,.62,.36),SAL=vec3(.70,.22,.14),CRM=vec3(1.5,1.12,.78);
+float bank(vec2 p,float k){return fbm(vec3(p.x*1.7+uT*.008,p.y*7.5,k+uT*.012));}
+// 구름 낀 하늘과, 구름 틈으로 새는 살구빛 띠
+vec3 teal(vec3 d,float az,float open){float y=d.y,n=bank(vec2(az,y),2.),n2=bank(vec2(az*1.6+4.,y*1.7),7.);vec3 c=mix(T1,T0,smoothstep(.28,.62,n));c=mix(c,T0*.8,smoothstep(.25,.9,y)*.6);
+  float b=exp(-pow((y-.055)*(22.-10.*open),2.))+.75*open*exp(-pow((y-.17+.05*az)*26.,2.));float gap=b*smoothstep(.60,.40,n2+.10*n);
+  c+=SAL*.34*exp(-abs(y-.06)*(12.-5.*open))*(.4+.8*n2)*(.35+.65*open);return mix(c,mix(SAL,PEA,smoothstep(.15,.6,gap)),smoothstep(.10,.42,gap)*(.55+.45*open));}
+vec3 sPre(vec3 d,float az){float y=d.y;vec3 c=mix(vec3(.010,.026,.034),vec3(.0015,.003,.010),smoothstep(-.02,.34,y));float n=bank(vec2(az,y),3.);c+=stars(d,30.,.08,.10)*.55;return c*(1.-.75*smoothstep(.42,.62,n));}
+vec3 sWood(vec3 d,float az){float y=d.y;vec3 c=mix(vec3(.030,.066,.074),vec3(.005,.011,.022),smoothstep(-.02,.5,y));return c*(1.25-.8*bank(vec2(az,y),5.))+stars(d,30.,.05,.10)*.25*smoothstep(.2,.6,y);}
+vec3 sMist(vec3 d,float az){float y=d.y,n=fbm(vec3(az*2.-uT*.02,y*4.,uT*.03));vec3 c=mix(vec3(.115,.155,.155),vec3(.030,.048,.054),smoothstep(-.05,.75,y));c+=vec3(.42,.27,.17)*.55*exp(-(az*az*2.6+pow((y-.06)*2.4,2.)));return c*(.72+.55*n);}
+vec3 sRise(vec3 d,float az){float y=d.y,k=smoothstep(3.02,3.86,uDay);vec3 a=teal(d,az,.25+.75*k);float r=length(vec2(az*1.25,(y-.05-.13*k)*1.1));
+  float n=fbm(vec3(az*2.2,y*3.,uT*.03));vec3 b=mix(vec3(.125,.150,.142),vec3(.050,.066,.066),smoothstep(.1,.9,y))*(.8+.4*n)+vec3(1.12,.76,.48)*(1.05*exp(-r*r*7.)+.30*exp(-r*2.2));
+  return mix(a+PEA*.5*k*exp(-r*4.),b,smoothstep(.35,1.,k)*.88);}
+vec3 sCoast(vec3 d,float az){float y=d.y;const float S=-.52;float g=exp(-pow((az-S)*1.5,2.));
+  if(y>0.){vec3 c=teal(d,az,1.);float n=bank(vec2(az*1.3,y),11.);float strip=smoothstep(.0,.006,y)*smoothstep(.075+.05*n,.035,y);c=mix(c,mix(SAL*.8,vec3(1.5,.62,.18),g),strip*(.35+.65*g));
+    float ray=pow(vn(vec2((az-S)/(y+.09)*2.2,1.)),2.);c+=vec3(1.,.42,.16)*ray*g*exp(-y*13.)*.55;
+    float m=.050*exp(-pow((az+1.75)*3.4,2.))+.020*exp(-pow((az+1.45)*4.,2.))+.006*vn(vec2(az*16.,3.));return mix(c,vec3(.065,.085,.095)+SAL*.10,smoothstep(m,m-.003,y)*step(.010,m));}
+  float t=max(-y,.0015);vec2 q=d.xz/t;float w=vn(q*vec2(.55,1.6)+vec2(uT*.25,uT*.5))*.6+vn(q*vec2(1.7,4.1)-uT*.4)*.4,far=smoothstep(.0,.22,t);
+  vec3 c=mix(mix(vec3(.105,.170,.180),vec3(.42,.25,.16),g),vec3(.012,.070,.092),far);c+=vec3(1.25,.60,.26)*exp(-pow((az-S)*(5.-3.*far),2.))*smoothstep(.45,.80,w)*(1.-.75*far)*1.3;c+=T1*.35*smoothstep(.55,.9,w)*far;
+  float isl=smoothstep(.052,.046,abs(az+1.02))*smoothstep(.0035,.0,abs(t-.020)-.007*sqrt(max(0.,1.-pow((az+1.02)/.052,2.))));return mix(c,vec3(.020,.030,.032),isl);}
+vec3 sLeaf(vec3 d,float az){float y=d.y;vec3 c=mix(vec3(.13,.27,.46),vec3(.022,.070,.20),smoothstep(-.02,.7,y));vec2 q=d.xz/(max(y,0.)+.30);float n=fbm(vec3(q*1.5+uT*.012,2.)),m=fbm(vec3(q*4.2+3.,uT*.02));float k=smoothstep(.47,.62,n+.16*(m-.5))*smoothstep(-.01,.11,y);c+=vec3(.16,.14,.09)*exp(-abs(y)*12.);
+  return mix(c,mix(vec3(.20,.20,.17),vec3(1.00,.86,.52),smoothstep(.42,.72,n+.35*(m-.4))),k*.94);}
+vec3 sPeak(vec3 d,float az){float y=d.y;vec3 c=mix(vec3(.17,.33,.36),vec3(.018,.060,.115),smoothstep(-.02,.62,y));vec3 S=normalize(vec3(.16,.36,-1.));float a=acos(clamp(dot(d,S),-1.,1.));
+  c=mix(c,vec3(.10,.17,.18),.45*fbm(vec3(az*2.,y*5.,3.)));c+=vec3(.95,.62,.42)*(.42*exp(-a*3.4)+.55*exp(-max(a-.135,0.)*14.));c=mix(c,CRM,smoothstep(.142,.128,a));
+  float st=vn(vec2(az*2.4,y*52.))*vn(vec2(az*5.+3.,y*21.));c+=PEA*.75*smoothstep(.34,.62,st)*exp(-pow((y-.10)*13.,2.));c+=vec3(.05,.75,.70)*.35*smoothstep(.042,.036,length(vec2(az+.26,y-.10)))+vec3(.02,.22,.21)*.5*smoothstep(.135,.12,length(vec2(az+.19,y-.12)));
+  // 발아래 구름바다: 멀리서 가까이로 겹치고, 산등성이가 사이로 솟는다
+  for(int i=0;i<4;i++){float f=float(i),x=az*(5.5-f*.7)+f*3.1+uT*.006*(f+1.)+.42*vn(vec2(az*13.+f*3.,y*34.))+.16*vn(vec2(az*34.,y*80.));float h=.040-.060*f-.028*f*f*.5+(.045+.012*f)*(fbm(vec3(x,f,uT*.01))*1.6-.45)+.017*(1.-pow(abs(vn(vec2(x*3.3,f+2.))*2.-1.),2.))+.009*(1.-pow(abs(vn(vec2(x*8.,f+5.))*2.-1.),2.));
+    if(i==1||i==2){float r=-.045-.065*(f-1.)+.115*pow(vn(vec2(az*2.4+f*4.3,f)),1.5)+.020*(1.-abs(vn(vec2(az*8.,f))*2.-1.))+.006*vn(vec2(az*40.,f));vec3 mt=mix(vec3(.026,.046,.054),vec3(.075,.118,.125),2.-f)*(.8+.5*vn(vec2(az*22.+y*60.,y*38.)));c=mix(c,mt,smoothstep(r+.002,r-.002,y));}
+    float e=h-y;vec3 l=mix(vec3(1.30,.88,.62),vec3(.20,.27,.30),smoothstep(.0,.055+.02*f,e+.03*(vn(vec2(x*2.,y*30.))-.5)));c=mix(c,l*(1.-.10*f),smoothstep(-.001,.004,e));}
+  return c;}
+vec3 sReed(vec3 d,float az){float y=d.y,n=bank(vec2(az,y*.8),4.),m=bank(vec2(az*2.+5.,y*1.6),9.);vec3 c=mix(vec3(.34,.37,.32),vec3(.095,.130,.132),smoothstep(.30,.66,n));c=mix(c,vec3(1.05,.70,.46),smoothstep(.36,.66,m)*smoothstep(-.4,1.1,az+y*.8)*.75);c=mix(c,c*.6,smoothstep(.35,.9,y));
+  float h=.070-.050*az-.015*az*az+.014*vn(vec2(az*4.,1.))+.004*vn(vec2(az*24.,2.));vec3 g=mix(vec3(.026,.044,.045),vec3(.105,.088,.072),vn(vec2(az*7.+y*20.,y*42.))*smoothstep(h,h-.10,y));c=mix(c,g,smoothstep(h+.002,h-.002,y)*step(-2.3,az));
+  float cap=smoothstep(.40,.62,fbm(vec3(az*3.+uT*.02,y*9.,6.)))*exp(-pow((y-h-.012)*20.,2.));return mix(c,vec3(.24,.27,.25),cap*.85);}
+`;
+
 const TAIL = `
 // 0 소실점에서 고리로 열림(z축) · 1 기운 블라인드 · 2 조각 · 3 번짐 · 4 가로 칼날. 돌려주는 값: 얼마나 열렸나, 테두리 빛
 vec2 cut(int m,vec3 d,float az,float p){if(p<=0.)return vec2(0.);if(p>=1.)return vec2(1.,0.);float a,e;
-  if(m==0){a=acos(clamp(dot(d,uVP),-1.,1.))/3.1416;float ed=p*p*1.35;a+=.055*sign(sin(a*(70.-40.*p)-uT*9.))*(1.-p);e=ed-a;}
+  if(m==5)return vec2(step(.5,p),0.);if(m==0){a=acos(clamp(dot(d,uVP),-1.,1.))/3.1416;float ed=p*p*1.35;a+=.055*sign(sin(a*(70.-40.*p)-uT*9.))*(1.-p);e=ed-a;}
   else if(m==1){float L=az*.86-d.y*.78,k=floor(L*4.5),w=abs(fract(L*4.5)-.5)*2.;e=(p*1.9-h1(k)*.8)-w;e*=.12;}
   else if(m==2){vec2 q=vec2(az*2.6,d.y*4.),c=floor(q);float b=9.;vec2 id=c;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 k=c+vec2(x,y);float r=length(q-k-h22(k));if(r<b){b=r;id=k;}}e=(p*1.9-h2(id)*.9-b*.9)*.12;}
   else if(m==3){e=(p*1.25-.12-fbm(vec3(az*1.7,d.y*3.4-p,uT*.08)))*.25+max(0.,p-.8);}
   else{float k=floor(d.y*15.),s=h1(k)>.5?1.:-1.;e=(p*2.2-h1(k+3.)*.9)*3.4-(az*s+3.2);e*=.12;e+=max(0.,p-.9);}
   return vec2(smoothstep(-.0015,.0015,e),exp(-abs(e)*70.));}
 vec3 skyAll(vec3 d){float az=atan(d.x,-d.z);vec2 k=cut(uCut.x,d,az,uP);vec3 c=k.x<.5?sky1(uSky.x,d,az):sky1(uSky.y,d,az);
+  if(uCut.x==5&&uP>0.&&uP<1.)c=mix(sky1(uSky.x,d,az),sky1(uSky.y,d,az),uP*uP*(3.-2.*uP));   // 5 천천히 번갈기
   // 어긋난 하늘: 비스듬한 띠 모양으로 딴 하늘이 비집고 들어온다
   if(uTear>0.){float L=az*.8+d.y*.62,w=-9.;float o=.24*uTear;for(int i=0;i<3;i++){float f=float(i);float b=o*(f==1.?1.:.38)-abs(L-(f-1.)*.72+.05*sin(uT*.6+f)-.12);w=max(w,b);}vec2 t=uCut.y==9?cut(0,d,az,uTear*.98):vec2(smoothstep(-.001,.001,w),o>.01?.8*exp(-abs(w)*320.)+.10*exp(-abs(w)*40.):0.);if(t.x>.5)c=sky1(uSky.z,d,az);k.y=max(k.y,t.y);}
   return c+vec3(.75,.92,1.)*k.y*1.5;}
 `;
 /** 스테이지 k의 하늘 셰이더. 막의 sky 번호는 아래 목록의 차례다 */
-const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]]];
+const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]], [DAWN, ["sPre", "sWood", "sMist", "sRise", "sCoast", "sLeaf", "sPeak", "sReed"]]];
 export const skyGLSL = (k) => HEAD + SETS[k][0] + `vec3 sky1(int i,vec3 d,float az){${SETS[k][1].map((f, i, all) => (i < all.length - 1 ? `if(i==${i})` : "") + `return ${f}(d,az);`).join("")}}\n` + TAIL;
