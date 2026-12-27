@@ -14,6 +14,6 @@ export function move(q, x, y, t) {
 }
 export function steer(fingers, p) {
   if (!fingers.length) return 0;
-  if (fingers.length === 1) return cl((fingers[0].u - p.u - p.vu * .1) * 1.3);
+  if (fingers.length === 1) return cl((fingers[0].u - p.u - p.vu * .16) * 1.3);
   return fingers.reduce((a, q) => { q.u = p.u; const d = cl((q.x - q.ax) / q.reach); return Math.abs(d) > Math.abs(a) ? d : a; }, 0);
 }

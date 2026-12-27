@@ -9,7 +9,7 @@ import { buildFx } from "./fx.js?v=7";
 import { buildPost } from "./post.js";
 import { buildAudio } from "./audio.js";
 import { buildShow } from "./show.js";
-import { move, press, steer } from "./touch.js?v=9";
+import { move, press, steer } from "./touch.js?v=10";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + STAGES[k].key : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
