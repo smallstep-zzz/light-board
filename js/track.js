@@ -1,7 +1,11 @@
 // 길의 모양과 배치. 화면을 모른다. s = 내려온 거리(m), u = 길 가운데에서 옆으로(m), 진행 방향은 -Z.
+// Math.sin과 exp는 브라우저마다 끝자리가 다르다. 서버가 주행을 똑같이 다시 돌려 순위를 매기므로, 덧셈과 곱셈만으로 구한다.
+const TAU = Math.PI * 2;
+export function sin(x) { x -= Math.round(x / TAU) * TAU; const q = -x * x; let r = 1; for (let n = 18; n > 1; n -= 2) r = 1 + r * q / (n * (n + 1)); return x * r; }
+export const cos = (x) => sin(x + Math.PI / 2);
 export const ACT = 480, HALF = 6.6;
 const X = [[30, .009, 0], [12, .021, 1.3], [3.5, .045, .4]], Y = [[3.2, .019, .5], [1.1, .051, 0]], DROP = .17;
-const sum = (T, s, d) => T.reduce((a, [k, f, p]) => a + (d === 0 ? k * Math.sin(s * f + p) : d === 1 ? k * f * Math.cos(s * f + p) : -k * f * f * Math.sin(s * f + p)), 0);
+const sum = (T, s, d) => T.reduce((a, [k, f, p]) => a + (d === 0 ? k * sin(s * f + p) : d === 1 ? k * f * cos(s * f + p) : -k * f * f * sin(s * f + p)), 0);
 export const roadX = (s) => sum(X, s, 0), roadY = (s) => sum(Y, s, 0) - DROP * s;
 export const slopeX = (s) => sum(X, s, 1), slopeY = (s) => sum(Y, s, 1) - DROP, bend = (s) => sum(X, s, 2);
 /** 길 좌표 → 세계 좌표 */
@@ -29,11 +33,12 @@ export function layout(seed, acts = 9) {
     const ramp = r() < .24, u = LANES[lane];
     path.push({ s, u });
     if (ramp) things.push({ s, u, kind: "ramp" });
-    const others = [0, 1, 2, 3].filter((l) => l !== lane && (!ramp || Math.abs(l - lane) > 1)).sort(() => r() - .5);
+    const others = [0, 1, 2, 3].filter((l) => l !== lane && (!ramp || Math.abs(l - lane) > 1));
+    for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
     for (const l of others.slice(0, r() < .25 + p * .6 ? 2 : 1)) things.push({ s: s + (r() - .5) * 3, u: LANES[l], kind: r() < .62 ? "barrier" : "drum" });
     const n = Math.floor((s - prev.s) / 5);
     if (r() < .8) for (let i = 2; i < n; i++) { const t = i / n, k = t * t * (3 - 2 * t); orbs.push({ s: prev.s + (s - prev.s) * t, u: prev.u + (u - prev.u) * k, h: .7 }); }
-    if (ramp) for (let i = 0; i < 6; i++) orbs.push({ s: s + 7 + i * 4.2, u, h: 1.9 + Math.sin(((i + .8) / 6.5) * Math.PI) * 1.9 });
+    if (ramp) for (let i = 0; i < 6; i++) orbs.push({ s: s + 7 + i * 4.2, u, h: 1.9 + sin(((i + .8) / 6.5) * Math.PI) * 1.9 });
     s += 50 - p * 12 + r() * 8 + (ramp ? 16 : 0);
   }
   path.push({ s: LENGTH + 200, u: 0 });

@@ -1,9 +1,11 @@
 // 주행 규칙. 화면을 모른다. step()이 한 순간을 나아가고, 일어난 일은 p.ev에 담긴다.
 import { HALF, KIND, bend, slopeX, slopeY } from "./track.js";
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
+/** 작은 x에서만 쓴다(|x| < 1). 왜 직접 구하는지는 track.js의 sin */
+function exp(x) { let r = 1; for (let n = 10; n > 0; n--) r = 1 + r * x / n; return r; }
 const GRAV = 20;
 export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [] });
-const rampH = (x) => { const t = (x + 2.6) / 5.2; return .02 + t ** 1.9 * 1.15; };
+const rampH = (x) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15; };
 
 export const POCKET = 3, TURBO = 2.6, FILL = 50;   // FILL: 번개 하나가 되는 빛의 수
 /** input: { x: -1..1, brake, tuck, jump, item } */
@@ -35,7 +37,7 @@ export function step(p, L, input, dt) {
   p.vu = ease(p.vu, p.steer * (8.5 + p.v * .1) * (sliding ? 1.18 : 1) * (p.done ? 0 : 1) + out * (p.done ? 0 : 1) + p.wind * (p.air ? 1.8 : 1), grip, dt);
   p.u += p.vu * dt;
   if (Math.abs(p.u) > HALF) { p.u = Math.sign(p.u) * HALF; if (p.h < 1) { p.v *= 1 - .35 * dt; p.ev.push({ e: "scrape", side: Math.sign(p.u) }); } p.vu *= .5; }
-  p.s += (p.v * dt) / Math.hypot(1, slopeX(p.s), slopeY(p.s));
+  p.s += (p.v * dt) / Math.sqrt(1 + slopeX(p.s) ** 2 + slopeY(p.s) ** 2);
 
   // 땅, 발사대, 공중
   while (p.ti < L.things.length && L.things[p.ti].s < p.s - 8) p.ti++;
@@ -74,7 +76,7 @@ export function step(p, L, input, dt) {
   for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item" }); } }
   if (p.gauge >= FILL && p.items < POCKET) { p.gauge = 0; p.items++; p.ev.push({ e: "item" }); }   // 주머니가 차 있으면 가득 찬 채 기다렸다가, 하나 쓰면 채워진다
   if (p.light >= 1) { p.light = 0; p.burst = 3.2; p.ev.push({ e: "burst" }); }
-  if (!p.done && p.s >= L.len) { p.done = true; p.ev.push({ e: "finish" }); }
+  if (!p.done && p.s >= L.len) { p.done = true; p.end = p.t; p.ev.push({ e: "finish" }); }
 }
 
 /** 제목 화면에서 혼자 타는 손. 빛알 길을 따라간다. */

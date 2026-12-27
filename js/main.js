@@ -1,7 +1,9 @@
 import * as T from "three";
 import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
-import { ACT, at, layout, roadY, slopeX, slopeY } from "./track.js";
-import { FILL, pilot, start, step } from "./play.js?v=8";
+import { ACT, at, roadY, slopeX, slopeY } from "./track.js";
+import { FILL, pilot, start } from "./play.js";
+import { advance, course, pack } from "./run.js";
+import { board, finished, ticket } from "./rank.js";
 import { STAGES } from "./acts.js";
 import { U, buildWorld, setAct } from "./world.js";
 import { buildRider } from "./rider.js?v=7";
@@ -21,44 +23,45 @@ const world = buildWorld(gp.map((g) => g.scene)), show = buildShow(world, calm),
 let scale = Math.min(devicePixelRatio, 1.5);
 const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); r.setSize(Math.round(w * scale), Math.round(h * scale), false); post.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
 
-let mode = "title", seed = 7, L = layout(seed), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, tear = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0;
+let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, tear = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0;
 const dev = {};  // ?dev 로 열 때만 바깥에 보인다: 시험할 때 손과 시간을 대신한다
 const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, i); U.uP.value = 0; }
-const wind = (s, t) => { const i = Math.min(acts.length - 1, Math.floor(s / ACT)), l = s - i * ACT; return (acts[i].wind || 0) * Math.min(1, l / 60, Math.max(0, ACT - l) / 50) * (Math.sin(t * .75) * .75 + Math.sin(t * 1.9) * .25); };
 function pick(k) { stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); document.querySelectorAll("#stages button").forEach((b, i) => { b.setAttribute("aria-pressed", i === k); const t = store.get(i); b.querySelector("small").textContent = t ? `${t.toFixed(1)}초` : ""; }); }
-function fresh(s = 0) { L = Object.assign(layout(seed, acts.length), { wind }); p = start(); p.s = s; if (s) { p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, Math.floor(s / ACT))); first = true; seen = 1; tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
+function fresh(s = 0) { L = course(seed, stage); p = start(); log = null; p.s = s; if (s) { p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, Math.floor(s / ACT))); first = true; seen = 1; tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const caption = (i) => { const c = $("#cap"); c.innerHTML = `<b>${acts[i].name}</b><i>${i + 1} / ${acts.length}</i>`; c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); };
 
 // 조작
 const K = new Set(), LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], DOWN = ["ArrowDown", "KeyS"], USE = ["ShiftLeft", "ShiftRight", "KeyE"], UP = ["ArrowUp", "KeyW"], any = (a) => a.some((k) => K.has(k)); let hop = false, zap = false; const touch = new Map();
-const go = () => { if (mode === "title" || mode === "end") { audio.start(); if (mode === "end") seed = (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
+const go = () => { if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
 const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); touch.clear(); };
-addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) return; if (e.code === "KeyM") { $("#mute").textContent = audio.mute() ? "소리 켜기" : "소리 끄기"; return; } if (["Escape", "KeyP"].includes(e.code)) { mode === "pause" ? pause(false) : pause(true); return; }
+addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.target.closest?.("dialog")) return; if (e.code === "KeyM") { $("#mute").textContent = audio.mute() ? "소리 켜기" : "소리 끄기"; return; } if (["Escape", "KeyP"].includes(e.code)) { mode === "pause" ? pause(false) : pause(true); return; }
   if (mode === "title" && ["Digit1", "Digit2", "Digit3"].includes(e.code)) return void choose(+e.code[5] - 1);
   if (e.target.closest?.("button") && ["Space", "Enter"].includes(e.code)) return; if ([...LEFT, ...RIGHT, ...DOWN, ...UP, "Space"].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (mode !== "play") { if (["Space", "Enter"].includes(e.code) && !(mode === "end" && stroll < 1)) go(); return; } K.add(e.code); if (e.code === "Space") hop = true; if (USE.includes(e.code)) zap = true; });
 addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () => { K.clear(); pause(true); }); document.addEventListener("visibilitychange", () => document.hidden && pause(true));
 const choose = (k) => { pick(k); fresh(60); }; $("#stages").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.innerHTML = `<b>${q.name}</b><small></small>`; b.onclick = () => choose(k); return b; }));
-$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#home").onclick = () => { mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; };
+$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = $("#save").onclick = () => board.open(stage); $("#home").onclick = () => { mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#mute").onclick = (e) => { e.target.textContent = audio.mute() ? "소리 켜기" : "소리 끄기"; e.target.blur(); };
 const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") touch.set(e.pointerId, press(e.clientX, e.clientY, performance.now(), p.u, Math.min(innerWidth, innerHeight))); }); cv.addEventListener("pointermove", (e) => { const q = touch.get(e.pointerId); if (q && move(q, e.clientX, e.clientY, performance.now())) hop = true; }); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => touch.delete(e.pointerId));
 function hands() { const l = any(LEFT), g = any(RIGHT); const ts = [...touch.values()]; const j = hop, z = zap; hop = zap = false; return { x: l || g ? g - l : steer(ts, p), brake: any(DOWN) || ts.length > 1, tuck: any(UP), jump: j, item: z }; }
 
-let finish = 0;
+let finish = 0, run = null, log = null, sent = null;   // run: 서버가 준 표, log: 순위를 매길 조작 기록
 function results() {
-  const time = p.t - 2.2, best = store.get(), top = best ? Math.min(best, time) : time; store.set(top); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
+  const time = p.end, best = store.get(), top = best ? Math.min(best, time) : time; store.set(top); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
   $("#res").innerHTML = `<dt>내려온 시간</dt><dd>${time.toFixed(1)}초</dd><dt>모은 빛</dt><dd>${p.got} / ${L.orbs.length}</dd><dt>부딪힘</dt><dd>${p.hits}</dd><dt>가장 빠른 기록</dt><dd>${top.toFixed(1)}초</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
+  board.result(stage, sent);
 }
 
 function frame(dt) {
-  t += dt; stroll += dt; const playing = mode === "play", auto = !playing || dev.auto; const input = dev.input ? dev.input : p.done ? { x: 0, brake: p.v > 9, tuck: false, jump: false, item: false } : auto ? pilot(p, L) : hands();
-  const evs = []; for (let i = 0, n = Math.max(1, Math.ceil(dt * 90)); i < n; i++) { step(p, L, { ...input, jump: input.jump && i === 0, item: input.item && i === 0 }, dt / n); evs.push(...p.ev); } p.ev = evs;
+  dt = Math.round(dt * 1e6) / 1e6; t += dt; stroll += dt; const playing = mode === "play", auto = !playing || dev.auto; let input = dev.input ? dev.input : p.done ? { x: 0, brake: p.v > 9, tuck: false, jump: false, item: false } : auto ? pilot(p, L) : hands();
+  if (playing && log && !p.done) input = pack(log, input, dt);
+  advance(p, L, input, dt);
   if (mode === "title" && p.s > L.len - 40) fresh(60);
   for (const e of p.ev) { if (playing) audio.ev(e);
     if (e.e === "crash") { shake = 1; flash = calm ? 0 : .22; post.fin.tint.value.set(1, .12, .10); } if (e.e === "land") shake = Math.max(shake, .15 + e.k * .45); if (e.e === "boost") kick = Math.max(kick, .55 + e.k * .5);
     if (e.e === "turbo") { kick = Math.max(kick, .5); flash = calm ? 0 : .07; post.fin.tint.value.set(1, .75, .25); } if (e.e === "smash") { shake = Math.max(shake, .4); flash = calm ? 0 : .12; }
     if (e.e === "burst") { kick = 1.3; flash = calm ? .05 : .30; post.fin.tint.value.copy(U.uB.value[2]); }
-    if (e.e === "finish" && playing) finish = 2.2; }
+    if (e.e === "finish" && playing) { finish = 2.2; sent = finished(run, stage, log); sent.catch(() => {}); } }
   if (playing && finish > 0 && (finish -= dt) <= 0) results();
 
   // 막 넘기기: 색은 길을 따라 지평선으로 달려가고, 하늘은 cut 모양으로 바뀐다
