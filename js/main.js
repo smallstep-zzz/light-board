@@ -4,8 +4,8 @@ import { ACT, at, layout, roadY, slopeX, slopeY } from "./track.js";
 import { pilot, start, step } from "./play.js";
 import { STAGES } from "./acts.js";
 import { U, buildWorld, setAct } from "./world.js";
-import { buildRider } from "./rider.js?v=6";
-import { buildFx } from "./fx.js?v=6";
+import { buildRider } from "./rider.js?v=7";
+import { buildFx } from "./fx.js?v=7";
 import { buildPost } from "./post.js";
 import { buildAudio } from "./audio.js";
 import { buildShow } from "./show.js";
@@ -15,7 +15,7 @@ const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.m
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + STAGES[k].key : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
 const store = { get: (k = stage) => { try { return +localStorage.getItem(bestKey(k)) || 0; } catch { return 0; } }, set: (v) => { try { localStorage.setItem(bestKey(stage), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
 const r = new T.WebGLRenderer({ canvas: $("canvas"), antialias: false, powerPreference: "high-performance" }); r.autoClear = false; r.setClearColor(0, 1);
-const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb`), [gr, gb, ...gp] = await Promise.all(["rider-fit", "board", "props", "vegas", "alley"].map(load));
+const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb?v=7`), [gr, gb, ...gp] = await Promise.all(["rider-fit", "board", "props", "vegas", "alley"].map(load));
 const world = buildWorld(gp.map((g) => g.scene)), show = buildShow(world, calm), rider = buildRider(gr, gb), fx = buildFx(calm), post = buildPost(r, world.tri), audio = buildAudio(), cam = new T.PerspectiveCamera(66, 1, .1, 1200); fx.scene.add(rider.root);
 
 let scale = Math.min(devicePixelRatio, 1.5);

@@ -40,7 +40,7 @@ export function buildRider(riderGltf, boardGltf) {
     const mid = a.clone().addScaledVector(d, x).addScaledVector(pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), h); bone(up1, a, mid, ref); bone(up2, mid, end, ref); return end;
   };
 
-  const SH = Math.abs(B.upperArmL.b.position.z), fit = SH > .2;   // 어깨 너비는 모델이 정한다. 넓은 체격은 목도리를 두르지 않는다
+  const SH = Math.abs(B.upperArmL.b.position.z);   // 어깨 너비는 모델이 정한다
 
   // 보드
   const board = new T.Group(); yaw.add(board); const lit = {}, bm = (e, dark) => new T.ShaderMaterial({ uniforms: { ...U, uE: { value: e } }, vertexShader: `varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vC=vec3(${dark});gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: COMMON + `void main(){setW(uPS.x);gl_FragColor=vec4(body(vC,2.)+uE,1.);}` });
@@ -53,9 +53,9 @@ export function buildRider(riderGltf, boardGltf) {
     fragmentShader: COMMON + `varying vec2 vK;void main(){setW(uPS.x);vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,cameraPosition-vP)<0.)n=-n;float rib=.82+.18*sin(vK.y*40.),end=smoothstep(.70,.71,vK.x)*smoothstep(.95,.94,vK.x)*step(.5,fract(vK.x*14.));vec3 a=mix(vec3(.62,.24,.03),vec3(.80,.74,.62),end)*rib;gl_FragColor=vec4(bodyN(a,0.,n),1.);}` });
   const SEG = .068, tails = [[-.045, 9], [.05, 7]].map(([off, n]) => { const g = new T.BufferGeometry(), k = []; for (let i = 0; i < n; i++) k.push(i / (n - 1), 0, i / (n - 1), .5, i / (n - 1), 1);
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 9), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute("k", new T.BufferAttribute(new Float32Array(k), 2)); g.setIndex(Array.from({ length: n - 1 }, (_, i) => [0, 1].map((q) => { const a = i * 3 + q; return [a, a + 1, a + 3, a + 1, a + 4, a + 3]; })).flat(2));
-    const m = new T.Mesh(g, knit); m.frustumCulled = false; root.add(m); return { off, n, g, m, p: Array.from({ length: n }, (_, i) => V(off, 1.4 - i * SEG, .2)), v: Array.from({ length: n }, () => V()) }; });
+    const m = new T.Mesh(g, knit); m.frustumCulled = false; root.add(m); return { off, n, g, p: Array.from({ length: n }, (_, i) => V(off, 1.4 - i * SEG, .2)), v: Array.from({ length: n }, () => V()) }; });
   const wg = new T.TorusGeometry(.082, .040, 10, 28); { const a = wg.attributes.position, k = []; for (let i = 0; i < a.count; i++) { const an = Math.atan2(a.getY(i), a.getX(i)), f = 1 + .10 * Math.sin(an * 5 + a.getZ(i) * 40); a.setXYZ(i, a.getX(i) * f * 1.05, a.getY(i) * f, a.getZ(i) * 1.35 + .012 * Math.sin(an * 2)); k.push(.2, an); } wg.setAttribute("k", new T.BufferAttribute(new Float32Array(k), 2)); wg.rotateX(Math.PI / 2); }
-  const wrap = new T.Mesh(wg, knit); yaw.add(wrap); wrap.visible = !fit; for (const q of tails) q.m.visible = !fit;
+  const wrap = new T.Mesh(wg, knit); yaw.add(wrap);
 
   const st = { crouch: .4, lean: 0, yaw: 0, tuck: 0, air: 0, bump: 0, bumpV: 0, hurt: 0, rest: 0, held: 0, plant: 0 }, hL = V(.2, 1, -.5), hR = V(.1, 1, .5), m4 = new T.Matrix4(), pos = V();
   const api = { root, lit, board, pos, st, wheelWorld: [V(), V()], handWorld: [V(), V()] };
