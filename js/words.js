@@ -4,7 +4,7 @@ export const WORDS = {
   ko: {
     help: "설명", settings: "설정", control: "조작 방법", arrows: "◀ ▶", left: "왼쪽", right: "오른쪽", drags: "끌기", dragd: "오른손으로 끈 만큼 기울고, 왼손으로 번개와 점프", buttons: "단추", buttond: "키보드처럼 왼쪽, 오른쪽, 숙이기, 미끄러지기 단추", tilts: "돌리기", tiltd: "휴대폰을 가로로 들고 운전대처럼 돌리기. 세로로도 됩니다", rotate: "가로로 들면 더 편합니다", notilt: "기울기를 읽지 못해 끌기로 조작합니다. 동작 센서를 허용했는지 확인해 주세요.",
     bytime: "시간", score: "점수", high: "최고 점수", gold: "금빛 길", golden: "어렵지만 더 빨라진다",
-    play: "내려가기", ranks: "순위 보기", lean: "기울이기", down: "↓ 누른 채 ← →", drift: "미끄러지기, 놓으면 가속", space: "스페이스", jump: "뛰어넘기", tuck: "몸 낮춰 빠르게", zap: "번개 쓰기, 잠깐 광속", light: "빛 50개", charge: "번개 하나 채워짐",
+    play: "시 작", ranks: "순위 보기", lean: "기울이기", down: "↓ 누른 채 ← →", drift: "미끄러지기, 놓으면 가속", space: "스페이스", jump: "뛰어넘기", tuck: "몸 낮춰 빠르게", zap: "번개 쓰기, 잠깐 광속", light: "빛 50개", charge: "번개 하나 채워짐",
     drag: "대고 좌우로 끌기", follow: "끈 만큼 기울기", hold: "화면에 대고 있기", two: "두 손가락 누르기", up: "화살표 단추, 톡 치기", air: "높이 떠서 옆으로 밀기", spin: "한 바퀴 돌기", bolt: "왼쪽 번개", flash: "잠깐 광속",
     paused: "멈춤", resume: "이어서 타기", home: "스테이지 고르기", ended: "도착", save: "이름 남기기", again: "다시 내려가기", close: "닫기", name: ", 이름 (15글자까지)", send: "남기기", open: "이름, 국기, 동네는 누구나 볼 수 있습니다. 셋이 모두 같으면 가장 빠른 시간과 가장 높은 점수만 남습니다.", flag: "국기", noflag: "고르지 않음",
     screen: "LightFall 게임 화면", stages: "스테이지", use: "번개 쓰기", pause: "멈추기", sound: "소리", music: "음악", effects: "효과음",
