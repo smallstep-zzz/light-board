@@ -9,7 +9,8 @@ import { MPH, secs, t as say } from "./lang.js";
 import { U, buildWorld, setAct } from "./world.js";
 import { buildRider } from "./rider.js?v=10";
 import { buildFx } from "./fx.js?v=30";
-import { buildPost } from "./post.js";
+import { buildPace } from "./pace.js";
+import { buildPost } from "./post.js?v=2";
 import { buildAudio } from "./audio.js?v=21";
 import { buildShow } from "./show.js";
 import { buildStorm } from "./storm.js";
@@ -24,15 +25,15 @@ const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb?v=11`), [gr, g
 const { buildSalt } = STAGES.some((q) => q.key === "salt") ? await import("./salt.js") : { buildSalt: () => ({ size() {}, mirror() {}, update: () => ({}) }) };   // 보류한 스테이지는 있을 때만 부른다
 const world = buildWorld(gp.map((g) => g.scene)), show = buildShow(world, calm), storm = buildStorm(world, calm), _ = buildTricks(world), salt = buildSalt(world, calm), rider = buildRider(gr, gb), fx = buildFx(calm), post = buildPost(r, world.tri), sound = (() => { try { return [0, 1].map((i) => (localStorage.getItem("light-board-sound") ?? "11")[i] !== "0"); } catch { return [true, true]; } })(), audio = buildAudio([...sound]), cam = new T.PerspectiveCamera(66, 1, .1, 1200); fx.scene.add(rider.root, storm.front); world.floor = salt.floorM;
 
-let scale = Math.min(devicePixelRatio, 1.5);
-const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); r.setSize(Math.round(w * scale), Math.round(h * scale), false); post.size(Math.round(w * scale), Math.round(h * scale)); salt.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
+const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600, FULL = Math.min(devicePixelRatio, PHONE ? 2 : 1.5); let scale = FULL; const pace = buildPace(FULL);   // 느린 기기에서는 scale만 줄인다. 마지막 그림은 늘 FULL로 펴서, 필름 알갱이가 굵어지지 않는다
+const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); const out = Math.max(FULL, scale); r.setSize(Math.round(w * out), Math.round(h * out), false); post.size(Math.round(w * scale), Math.round(h * scale)); salt.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
 
 let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, tear = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0, bent = [0, 0];
 const dev = {};  // ?dev 로 열 때만 바깥에 보인다: 시험할 때 손과 시간을 대신한다
 const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 let told = -1;
 function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, i); U.uP.value = 0; }
-function pick(k) { stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); document.querySelectorAll("#stages button").forEach((b, i) => { b.setAttribute("aria-pressed", i === k); const t = store.get(i); b.querySelector("small").textContent = t ? secs(t, 1) : ""; }); }
+function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); document.querySelectorAll("#stages button").forEach((b, i) => { b.setAttribute("aria-pressed", i === k); const t = store.get(i); b.querySelector("small").textContent = t ? secs(t, 1) : ""; }); }
 function fresh(s = 0) { L = course(seed, stage); p = begin(L); log = null; told = -1; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actAt(s))); first = true; seen = 1; tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const caption = (i) => { const c = $("#cap"); c.innerHTML = `<b>${acts[i].name}</b><i>${i + 1} / ${acts.length}</i>`; c.classList.toggle("high", !!acts[i].late); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); };
 
@@ -135,21 +136,15 @@ function frame(dt) {
   world.update(p, L, act, local, cam, dt);
   audio.update(p, playing, wx.rain);
 }
-const draw = () => { salt.mirror(r, cam, fx.scene, rider.root); post.draw(world.envMat, world.scene, fx.scene, cam); };
+const HEAVY = ["storm", "salt"];
+const draw = () => { const small = COARSE.matches && (HEAVY.includes(STAGES[stage].key) || scale < FULL); post.fin.aa.value = small ? 1 : 0; post.fin.grain.value = small ? .012 : .032; salt.mirror(r, cam, fx.scene, rider.root); post.draw(world.envMat, world.scene, fx.scene, cam); };
 if (MPH) $("#unit").textContent = "mph"; let hud = 0; const spd = $("#spd"), got = $("#got"), alt = $("#alt i"), fill = $("#fill i"), pts = $("#pts"), flow = $("#flow"); flow.innerHTML = "<i></i>".repeat(FLOW);
 function praise(e) { const b = $("#trick"); b.textContent = "+" + num(e.n); b.classList.toggle("big", e.n >= 400); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); }
 function ui() { if (++hud % 4) return; spd.textContent = Math.round(p.v * (MPH ? 1.305 : 2.1)); got.textContent = p.got; pts.textContent = num(p.score); flow.dataset.n = p.flow; const pk = $("#pocket"); if (pk.dataset.n != p.items) pk.dataset.n = p.items; pk.classList.toggle("hot", p.turbo > 0); fill.style.transform = `scaleX(${p.gauge / FILL})`; fill.classList.toggle("full", p.gauge >= FILL); alt.style.transform = `translateY(${cl(p.s / L.len, 0, 1) * 100}%)`; }
 
-// 줄여도 빨라지지 않으면 화면 주사율이나 창 상태 탓이므로 되돌리고 더 건드리지 않는다
-let avg = 1 / 60, held = 0, before = 0, settled = false;
-function quality(dt) {
-  if (settled || dt > .2) return; avg = ease(avg, dt, 2, dt); held += dt; if (held < 1.6) return; held = 0;
-  if (before && avg > before * .92) { scale /= .82; settled = true; size(); return; }
-  if (avg > .0195 && scale > .7) { before = avg; scale *= .82; size(); } else before = 0;
-}
 let lastT = 0; r.setAnimationLoop((now) => {
   const dt = (now - lastT) / 1000; lastT = now; if (dev.hold) return; if (mode !== "pause") frame(cl(dt, .001, .05)); draw(); ui();
-  quality(dt);
+  const s = pace.step(dt); if (s) { scale = s; size(); }
 });
-if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, state: () => ({ p, rider, scale, settled, avg, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), setScale(v) { scale = v; settled = true; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
+if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, post, draw, state: () => ({ p, rider, scale, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), setScale(v) { scale = v; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
 pick(0); fresh(60); document.body.dataset.mode = "title";
