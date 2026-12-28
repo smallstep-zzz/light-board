@@ -1,10 +1,10 @@
 // 주행 규칙. 화면을 모른다. step()이 한 순간을 나아가고, 일어난 일은 p.ev에 담긴다.
-import { HALF, KIND, bend, slopeX, slopeY, stretch } from "./track.js";
+import { HALF, KIND, bend, grade, slopeX, slopeY, stretch } from "./track.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
 /** 작은 x에서만 쓴다(|x| < 1). 왜 직접 구하는지는 track.js의 sin */
 function exp(x) { let r = 1; for (let n = 10; n > 0; n--) r = 1 + r * x / n; return r; }
 const GRAV = 20;
-export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [], rail: null, railT: 0, slip: 0, flow: 0, flowT: 0, score: 0, gold: 0, pop: 0, lip: false, spun: 0, drifts: 0, points: 0 });
+export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, pad: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [], rail: null, railT: 0, slip: 0, flow: 0, flowT: 0, score: 0, gold: 0, pop: 0, lip: false, spun: 0, drifts: 0, points: 0 });
 const rampH = (x, k = 1) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15 * k; }, RAIL = .55;
 
 export const FLOW = 8, POCKET = 3, TURBO = 2.6, FILL = 50, TWIRL = 5;   // FILL: 번개 하나가 되는 빛의 수, TWIRL: 공중 한 바퀴가 채우는 빛
@@ -23,7 +23,7 @@ export function step(p, L, input, dt) {
   // 미끄러지며 돌면 힘이 모이고, 놓으면 튀어 나간다
   if (sliding && Math.abs(p.steer) > .35) p.charge = Math.min(1, p.charge + dt * .85);
   else if (!sliding && p.charge > 0) { if (p.charge > .3 && !p.air) { p.boost = Math.max(p.boost, .5 + p.charge * 1.3); p.ev.push({ e: "boost", k: p.charge }); if (p.charge > .6) trick(p, 100, true); } p.charge = 0; }
-  p.boost = Math.max(0, p.boost - dt); p.burst = Math.max(0, p.burst - dt); p.hurt = Math.max(0, p.hurt - dt); p.pop = Math.max(0, p.pop - dt);
+  p.boost = Math.max(0, p.boost - dt); p.pad = Math.max(0, p.pad - dt); p.burst = Math.max(0, p.burst - dt); p.hurt = Math.max(0, p.hurt - dt); p.pop = Math.max(0, p.pop - dt);
   if (p.flow && (p.flowT -= dt) <= 0) { p.flow--; p.flowT = 1.4; }
 
   // 번개를 쓰면 잠깐 광속: 장애물도 부수고 지나간다. 이어 쓰면 이어진다
@@ -34,8 +34,9 @@ export function step(p, L, input, dt) {
   p.wind = p.done ? 0 : L.wind ? L.wind(p.s, p.t) : 0;
 
   const turning = sliding && Math.abs(p.steer) > .35;
-  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 31 + prog * 7 + (input.tuck ? 6 : 0)) + (p.boost > 0 ? 17 : 0) + (p.burst > 0 ? 12 : 0) + (p.rail ? 9 : 0) + 27 * p.rush + (p.done || sliding ? 0 : p.flow * .9);
-  p.v = ease(p.v, want, p.v < want ? Math.max(p.boost > 0 ? 2.6 : .75, 4.5 * p.rush) : p.done ? .9 : sliding ? 1.0 : .6, dt); if (p.done && p.v < .5) p.v = 0;
+  // 가만히 두면 느긋하고, 몸을 낮추거나 묘기를 해내면 빨라진다. 완만한 데서는 살짝 느려지고 가파른 데서는 살짝 빨라진다
+  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 27 + prog * 5 + (input.tuck ? 10 : 0) - 40 * grade(p.s)) + (p.boost > 0 ? 17 : p.pad > 0 ? 9 : 0) + (p.burst > 0 ? 7 : 0) + (p.rail ? 9 : 0) + 27 * p.rush + (p.done || sliding ? 0 : p.flow * 1.5);
+  p.v = ease(p.v, want, p.v < want ? Math.max(p.boost > 0 || p.pad > 0 ? 2.6 : .75, 4.5 * p.rush) : p.done ? .9 : sliding ? 1.0 : .6, dt); if (p.done && p.v < .5) p.v = 0;
 
   p.slip = Math.max(0, p.slip - dt); const grip = p.air ? 1.5 : p.slip > 0 ? .8 : 7;   // 물을 밟으면 잠깐 손이 듣지 않는다
   const out = p.air ? 0 : drift(p);
@@ -62,12 +63,12 @@ export function step(p, L, input, dt) {
       const away = p.u < o.u ? -1 : 1;
       if (o.kind === "bump") { const d = Math.abs(o.u + away * 3.2) > HALF - .6 ? -away : away; o.bt = p.t; p.vu = d * 8.5; p.air = true; p.airT = 0; p.vh = 6.5; p.h = Math.max(p.h, .3); p.v += 2; p.rail = null; p.ev.push({ e: "bounce", o, side: d }); continue; }   // 굴림대: 느려지지 않고 옆 칸으로 튕겨 오른다
       if (o.kind === "drum") { p.v *= .72; p.hurt = .4; p.hits++; p.flow = 0; p.charge = 0; p.vu += away * 2.5; p.ev.push({ e: "roll", o, side: -away }); continue; }   // 통: 조금 느려지고, 통이 앞으로 굴러간다
-      p.v *= .38; p.hurt = 1.5; p.hits++; p.flow = 0; p.light *= .5; p.boost = p.burst = p.charge = 0; p.vu += (p.u < o.u ? -1 : 1) * 7; p.ev.push({ e: "crash", o });
+      p.v *= .38; p.hurt = 1.5; p.hits++; p.flow = 0; p.light *= .5; p.boost = p.pad = p.burst = p.charge = 0; p.vu += (p.u < o.u ? -1 : 1) * 7; p.ev.push({ e: "crash", o });
     } else if (!o.near && du < k.w / 2 + 1.3) { o.near = true; p.near++; p.light += .05; const over = p.h > .3 && du < k.w / 2; p.ev.push({ e: over ? "over" : "near", o }); if (p.hurt <= 0) trick(p, over ? 150 : 100); }
   }
   // 바닥의 발판과 물, 그리고 난간에 올라서기
   if (!p.done) {
-    for (const o of L.spots || []) if (!o.hit && !p.air && !p.rail && o.s >= s0 - 2.5 && o.s <= p.s + 2.5 && Math.abs(o.u - p.u) < 1.5) { o.hit = true; if (o.kind === "pad") { p.boost = Math.max(p.boost, 1.2); p.v += 5; p.ev.push({ e: "boost", k: .8 }); } else if (!(p.turbo > 0)) { p.slip = 1.1; p.vu *= 1.4; p.ev.push({ e: "slip" }); } }
+    for (const o of L.spots || []) if (!o.hit && !p.air && !p.rail && o.s >= s0 - 2.5 && o.s <= p.s + 2.5 && Math.abs(o.u - p.u) < 1.5) { o.hit = true; if (o.kind === "pad") { p.pad = 1.2; p.v += 2; p.ev.push({ e: "boost", k: .5 }); } else if (!(p.turbo > 0)) { p.slip = 1.1; p.vu *= 1.4; p.ev.push({ e: "slip" }); } }
     if (!p.rail && !ground) for (const q of L.rails || []) { const x = p.s - q.s, du = Math.abs(p.u - q.u); if (x > -.3 && x < q.len - 5 && (p.air ? p.vh < 0 && p.h < RAIL + .15 && du < .9 : du < (x < 3 ? 1 : .5))) { p.rail = q; p.railT = 0; p.air = p.onRamp = false; p.slip = 0; p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt); p.ev.push({ e: "grind" }); trick(p, 100); } }
   }
   if (p.rail) { /* 높이는 위에서 정했다 */ }

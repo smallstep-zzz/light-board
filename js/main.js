@@ -15,7 +15,7 @@ import { buildAudio } from "./audio.js?v=21";
 import { buildShow } from "./show.js";
 import { buildStorm } from "./storm.js";
 import { buildTricks } from "./tricks.js";
-import { down, move, pad, press, read, roll, up, wheel } from "./touch.js?v=17";
+import { down, move, pad, press, read, roll, up, wheel } from "./touch.js?v=18";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
@@ -73,7 +73,7 @@ const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode ==
 function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.on = false; if (hand.on) {
     const h = read(hand, p, performance.now()), q = [...thumbs.values()], held = (k) => q.some((f) => f.key === k), x = cl(q.reduce((a, f) => a + f.x, 0), -1, 1), w = wheel(tilt ?? 0);
     if (control === "button") return { ...press(x, held("slide") || h.brake, held("tuck"), p), jump: h.jump, item: z };
-    if (control === "tilt" && tilt !== null) return { ...press(w, held("slide") || h.brake, Math.abs(w) < .25, p), jump: h.jump, item: z };
+    if (control === "tilt" && tilt !== null) return { ...press(w, held("slide") || h.brake, hand.fingers.size > 0 && Math.abs(w) < .25, p), jump: h.jump, item: z };
     return held("slide") ? { ...press(h.x, true, false, p), jump: h.jump, item: z } : { ...h, item: z };
   } return { x: g - l, brake: any(DOWN), tuck: any(UP), jump: j, item: z }; }
 

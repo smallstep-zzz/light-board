@@ -1,9 +1,9 @@
 // 한 판을 게임과 서버가 똑같이 돌리는 곳. 게임은 조작 기록만 보내고, 서버는 replay로 시간을 직접 잰다.
 // 이 파일이나 track.js, play.js, acts.js의 바람을 고치면 RULES를 올리고 서버도 다시 올린다.
-import { actAt, bend, bendy, edge, layout, lines, sin, stretch, tricks, ACT } from "./track.js";
+import { KIND, actAt, bend, bendy, edge, layout, lines, sin, stretch, tricks, ACT } from "./track.js";
 import { start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 5;
+export const RULES = 6;
 const FRAME = 4, MAXT = 600;
 
 export function course(seed, stage) {
@@ -14,6 +14,8 @@ export function course(seed, stage) {
   // 문 앞뒤를 비우고(clear), 막마다 장애물 줄을 솎는다(few: n줄에 하나, 한 줄에 하나만). 점프대는 남긴다
   const { clear, few } = STAGES[stage], seen = new Set(); if (clear) L.things = L.things.filter((o) => clear.every((c) => Math.abs(o.s - c) > 24));
   if (few) L.things = L.things.filter((o) => { const n = few[actAt(o.s)], i = L.path.findIndex((q) => Math.abs(q.s - o.s) < 4); return !n || o.kind === "ramp" || (i % n === 0 && !seen.has(i) && !!seen.add(i)); });
+  // 못 타는 사람도 풍경을 즐기게 장애물을 절반으로: 한 줄 걸러 줄째로 비워 숨 돌릴 자리를 만든다. 점프대는 남긴다
+  let row = -1, at = -99; L.things = L.things.filter((o) => { if (KIND[o.kind].len) return true; if (o.s - at > 8) { row++; at = o.s; } return row % 2 === 0; });
   const sharp = (s) => !!L.pull && Math.abs(bend(s)) / stretch(s) ** 3 >= .006, door = (s) => { const l = s - edge(actAt(s)); return l < 30 || l > ACT - 25; };
   tricks(L, seed, STAGES[stage].mix, (s) => s > L.len - 80 || sharp(s) || sharp(s + 25) || sharp(s + 50) || door(s) || !!clear?.some((c) => Math.abs(s - c) < 30));
   lines(L, seed, STAGES[stage].mix, sharp);

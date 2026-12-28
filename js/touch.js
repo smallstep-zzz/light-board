@@ -30,14 +30,14 @@ export function up(h, id, t) {
 export const gentle = (v) => Math.max(.35, Math.min(1, .32 * v / (8.5 + v * .1)));
 /** 끌지 않고 미끄러질 때 도는 쪽: 굽은 쪽, 곧은 길이면 가운데 쪽 */
 const inside = (p) => { const b = bend(p.s); return (Math.abs(b) > .002 ? Math.sign(b) : p.u > 0 ? -1 : 1) * .7; };
-/** 지금 손짓 → 조작 */
+/** 지금 손짓 → 조작. 곧게 대고 있으면 몸을 낮춰 빨라지고, 손을 떼면 느긋하게 간다 */
 export function read(h, p, t) {
   const jump = h.hop, fs = [...h.fingers.values()]; h.hop = false;
   if (h.spins) { if (p.air) return { x: TAU * h.spins - Math.abs(p.spun) > .62 ? h.dir : 0, brake: false, tuck: false, jump: false }; h.spins = 0; for (const q of fs) q.al = q.l; }
   if (pressed(h, t) && !p.air && !p.rail) { const d = fs.map(lean).reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a); return { x: Math.abs(d) > .3 ? d : inside(p), brake: true, tuck: false, jump }; }   // 끌지 않으면 굽은 쪽으로 돈다
   if (p.rail && h.rail !== p.rail) for (const q of fs) q.al = q.l; h.rail = p.rail;   // 턱에 올라서면 그때 손가락 자리가 새 기준. 거기서 옆으로 끌면 내려온다
   const d = fs.length ? lean(fs[0]) : 0, x = Math.abs(d) < DEAD ? 0 : (d - Math.sign(d) * DEAD) / (1 - DEAD);
-  return { x: p.rail ? x : x * gentle(p.v), brake: false, tuck: Math.abs(x) < .25, jump };
+  return { x: p.rail ? x : x * gentle(p.v), brake: false, tuck: fs.length > 0 && Math.abs(x) < .25, jump };
 }
 /** 단추와 돌리기: 기울이려는 정도 x(-1..1)와 누른 단추 → 조작 */
 export function press(x, brake, tuck, p) { const slide = brake && !p.air && !p.rail; return { x: slide ? (Math.abs(x) > .3 ? x : inside(p)) : p.rail ? x : x * gentle(p.v), brake: slide, tuck: tuck && !slide }; }

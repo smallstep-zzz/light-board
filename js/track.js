@@ -33,6 +33,8 @@ export const stretch = (s) => { if (!big) return 1; const k = slopeX(s); return 
 const wave = (s, d) => (big ? WAVE * sum(X, s, d) : sum(X, s, d));
 export const roadX = (s) => wave(s, 0) + turn(s, 0), roadY = (s) => (big === 3 ? 0 : sum(Y, s, 0) - DROP * s);
 export const slopeX = (s) => wave(s, 1) + turn(s, 1), slopeY = (s) => (big === 3 ? 0 : sum(Y, s, 1) - DROP), bend = (s) => wave(s, 2) + turn(s, 2);
+/** 늘 내려가는 기울기에서 얼마나 벗어났나. +면 완만해서 오르막처럼 보이는 곳, -면 가파른 곳(±.12) */
+export const grade = (s) => (big === 3 ? 0 : sum(Y, s, 1));
 /** 길 좌표 → 세계 좌표 */
 export function at(s, u, h = 0) { const k = slopeX(s), l = Math.hypot(1, k); return [roadX(s) + u / l, roadY(s) + h, -s + (u * k) / l]; }
 // 셰이더도 같은 표에서 길을 만든다. 둘이 어긋날 수 없다.
@@ -106,7 +108,7 @@ export function tricks(L, seed, mix, calmAt) {
       continue;
     }
     if (y < mix.pad) L.spots.push({ s: m, u: (a.u + b.u) / 2, kind: "pad" });
-    if (z < mix.slick) { const f = LANES.filter((l) => Math.abs(l - (a.u + b.u) / 2) > 2.9 && free(m - 9, m + 9, l, 1.9)); if (f.length) L.spots.push({ s: m, u: f[Math.floor(z / mix.slick * f.length)], kind: "slick" }); }
+    const wet = mix.slick / 2; if (z < wet) { const f = LANES.filter((l) => Math.abs(l - (a.u + b.u) / 2) > 2.9 && free(m - 9, m + 9, l, 1.9)); if (f.length) L.spots.push({ s: m, u: f[Math.floor(z / wet * f.length)], kind: "slick" }); }
   }
   L.path.sort((a, b) => a.s - b.s); L.orbs.sort((a, b) => a.s - b.s);
 }
