@@ -11,15 +11,15 @@ export function buildPost(r, tri) {
     void main(){vec2 d=v-vp;float r=length(d*vec2(px.y/px.x,1.));float w=k*smoothstep(.06,.75,r)+z;vec3 c=vec3(0.);float s=0.,j=h(gl_FragCoord.xy+t);for(int i=0;i<14;i++){float f=(float(i)+j)/14.;float g=1.-f*.55;c+=texture2D(a,v-d*w*f).rgb*g;s+=g;}c/=s;if(!(c.r+c.g+c.b<1e4))c=vec3(0.);gl_FragColor=vec4(c,1.);}`, { vp: { value: new T.Vector2(.5, .5) }, k: { value: 0 }, z: { value: 0 }, t: { value: 0 } });
   const dn = M(`uniform float first;vec3 g(vec2 o){vec3 c=min(texture2D(a,v+o*px).rgb,vec3(12.));if(first>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.75,2.,l);}return c;}void main(){vec3 c=g(vec2(0))*.125+(g(vec2(-1,-1))+g(vec2(1,-1))+g(vec2(-1,1))+g(vec2(1,1)))*.125+(g(vec2(-2,0))+g(vec2(2,0))+g(vec2(0,2))+g(vec2(0,-2)))*.0625+(g(vec2(-2,-2))+g(vec2(2,-2))+g(vec2(-2,2))+g(vec2(2,2)))*.03125;gl_FragColor=vec4(c,1.);}`, { first: { value: 0 } });
   const upm = M(`void main(){vec3 c=texture2D(a,v).rgb*4.;c+=(texture2D(a,v+vec2(px.x,0)).rgb+texture2D(a,v-vec2(px.x,0)).rgb+texture2D(a,v+vec2(0,px.y)).rgb+texture2D(a,v-vec2(0,px.y)).rgb)*2.;c+=texture2D(a,v+px).rgb+texture2D(a,v-px).rgb+texture2D(a,v+vec2(px.x,-px.y)).rgb+texture2D(a,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c/16.*.85+texture2D(b,v).rgb,1.);}`);
-  const fin = M(`uniform sampler2D c2;uniform float t,ca,flash,leak,fade,asp;uniform vec3 tint;
+  const fin = M(`uniform sampler2D c2;uniform float t,ca,flash,leak,fade,asp,soft;uniform vec3 tint;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-    void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*r*ca;vec3 c=vec3(texture2D(a,v+o).r,texture2D(a,v).g,texture2D(a,v-o).b);vec3 bl=texture2D(b,v).rgb;c+=bl*.21;
-     vec3 s=vec3(0.);for(int i=-6;i<=6;i++){float f=float(i);s+=texture2D(c2,v+vec2(f*.022,0.)).rgb*exp(-f*f*.07);}c+=s*.009*vec3(.6,.9,1.25);
+    void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*r*ca;vec3 c=vec3(texture2D(a,v+o).r,texture2D(a,v).g,texture2D(a,v-o).b);vec3 bl=texture2D(b,v).rgb;c=mix(c,c/(1.+.30*max(0.,max(c.r,max(c.g,c.b))-.45)),soft);c+=bl*mix(.21,.075,soft);
+     vec3 s=vec3(0.);for(int i=-6;i<=6;i++){float f=float(i);s+=texture2D(c2,v+vec2(f*.022,0.)).rgb*exp(-f*f*.07);}c+=s*mix(.009,.0025,soft)*vec3(.6,.9,1.25);
      float L=v.x*.8+v.y*.6;vec3 rb=vec3(exp(-pow((L-1.12)*9.,2.)),exp(-pow((L-1.17)*10.,2.))*.6,exp(-pow((L-1.25)*8.,2.)))*vec3(1.,.55,1.);c+=(rb*.55+vec3(1.,.25,.05)*exp(-pow((v.x)*4.,2.))*(1.-v.y)*.22)*leak*(.75+.25*sin(t*1.7));
      c=mix(c,tint*1.2+.55,flash);float lum=dot(c,vec3(.25,.6,.15));c=max(vec3(0.),mix(vec3(lum),c,1.24));
      c=1.-exp(-c*1.42);c=mix(c,c*c*(3.-2.*c),.72);                      // 중간은 진하게, 밝은 곳은 하얗게 탄다
      c+=vec3(.004,.007,.026)*(1.-lum)*step(lum,1.);c*=1.-r*.85;c=pow(max(c,0.),vec3(1./2.2));c+=(h(gl_FragCoord.xy+fract(t)*61.)-.5)*.032;gl_FragColor=vec4(c*fade,1.);}`,
-    { c2: { value: null }, t: { value: 0 }, ca: { value: 0 }, flash: { value: 0 }, leak: { value: 0 }, fade: { value: 1 }, asp: { value: 1 }, tint: { value: new T.Vector3(1, 1, 1) } });
+    { c2: { value: null }, t: { value: 0 }, ca: { value: 0 }, flash: { value: 0 }, leak: { value: 0 }, fade: { value: 1 }, asp: { value: 1 }, soft: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) } });
   let W = 0, H = 0; const go = (m, target) => { quad.material = m; r.setRenderTarget(target); r.render(scene, cam); };
   return { fin: fin.uniforms, blur: blur.uniforms,
     size(w, h) { W = w; H = h; world.setSize(w, h); mix.setSize(w, h); down.forEach((d, i) => d.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); up.forEach((d, i) => d.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); },

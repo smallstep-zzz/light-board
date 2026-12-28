@@ -1,17 +1,17 @@
 // 주행 규칙. 화면을 모른다. step()이 한 순간을 나아가고, 일어난 일은 p.ev에 담긴다.
-import { HALF, KIND, bend, slopeX, slopeY } from "./track.js";
+import { HALF, KIND, bend, slopeX, slopeY, stretch } from "./track.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
 /** 작은 x에서만 쓴다(|x| < 1). 왜 직접 구하는지는 track.js의 sin */
 function exp(x) { let r = 1; for (let n = 10; n > 0; n--) r = 1 + r * x / n; return r; }
 const GRAV = 20;
-export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [] });
-const rampH = (x) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15; };
+export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [], rail: null, railT: 0, slip: 0 });
+const rampH = (x, k = 1) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15 * k; }, RAIL = .55;
 
-export const POCKET = 3, TURBO = 2.6, FILL = 50;   // FILL: 번개 하나가 되는 빛의 수
+export const POCKET = 3, TURBO = 2.6, FILL = 50, TWIRL = 5;   // FILL: 번개 하나가 되는 빛의 수, TWIRL: 공중 한 바퀴가 채우는 빛
 /** input: { x: -1..1, brake, tuck, jump, item } */
 export function step(p, L, input, dt) {
   p.ev = []; p.t += dt;
-  const s0 = p.s, prog = p.s / L.len;
+  const s0 = p.s, wide = stretch(p.s), prog = p.s / L.len;
   p.steer = ease(p.steer, input.x, input.x ? 9 : 12, dt);
   const sliding = input.brake && !p.air;
   p.slide = ease(p.slide, sliding ? 1 : 0, sliding ? 10 : 7, dt);
@@ -29,12 +29,17 @@ export function step(p, L, input, dt) {
   p.wind = p.done ? 0 : L.wind ? L.wind(p.s, p.t) : 0;
 
   const turning = sliding && Math.abs(p.steer) > .35;
-  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 31 + prog * 7 + (input.tuck ? 6 : 0)) + (p.boost > 0 ? 17 : 0) + (p.burst > 0 ? 12 : 0) + 27 * p.rush;
+  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 31 + prog * 7 + (input.tuck ? 6 : 0)) + (p.boost > 0 ? 17 : 0) + (p.burst > 0 ? 12 : 0) + (p.rail ? 9 : 0) + 27 * p.rush;
   p.v = ease(p.v, want, p.v < want ? Math.max(p.boost > 0 ? 2.6 : .75, 4.5 * p.rush) : p.done ? .9 : sliding ? 1.0 : .6, dt); if (p.done && p.v < .5) p.v = 0;
 
-  const grip = p.air ? 1.5 : 7;
-  const out = p.air ? 0 : clamp(-bend(p.s) * p.v * p.v * .16, -3, 3);     // 굽은 길은 바깥으로 민다
+  p.slip = Math.max(0, p.slip - dt); const grip = p.air ? 1.5 : p.slip > 0 ? .8 : 7;   // 물을 밟으면 잠깐 손이 듣지 않는다
+  const out = p.air ? 0 : clamp(-bend(p.s) / (wide * wide * wide) * p.v * p.v * .16, -(L.pull || 3), L.pull || 3);     // 굽은 길은 바깥으로 민다
   p.vu = ease(p.vu, p.steer * (8.5 + p.v * .1) * (sliding ? 1.18 : 1) * (p.done ? 0 : 1) + out * (p.done ? 0 : 1) + p.wind * (p.air ? 1.8 : 1), grip, dt);
+  // 난간: 올라서면 그 위를 따라 미끄러진다. 뛰거나 한쪽으로 끝까지 기울이면 내려온다
+  if (p.rail) {
+    const q = p.rail, end = p.s > q.s + q.len, off = p.railT > .3 && Math.abs(p.steer) > .85; p.railT += dt; p.vu = 0; p.u = ease(p.u, q.u, 16, dt); p.h = ease(p.h, RAIL, 20, dt); p.gauge = Math.min(FILL, p.gauge + 5 * dt); p.light += .06 * dt; p.slide = ease(p.slide, .5, 9, dt);
+    if (end || off || input.jump) { p.rail = null; p.air = true; p.airT = 0; p.vh = input.jump ? 7.6 : end ? 4.2 : 3; p.vu = off ? p.steer * 9 : p.steer * 4; p.ev.push({ e: input.jump ? "jump" : "launch" }); }
+  }
   p.u += p.vu * dt;
   if (Math.abs(p.u) > HALF) { p.u = Math.sign(p.u) * HALF; if (p.h < 1) { p.v *= 1 - .35 * dt; p.ev.push({ e: "scrape", side: Math.sign(p.u) }); } p.vu *= .5; }
   p.s += (p.v * dt) / Math.sqrt(1 + slopeX(p.s) ** 2 + slopeY(p.s) ** 2);
@@ -43,37 +48,47 @@ export function step(p, L, input, dt) {
   while (p.ti < L.things.length && L.things[p.ti].s < p.s - 8) p.ti++;
   let ground = 0; p.warn = 0;
   for (let i = p.ti; i < L.things.length && L.things[i].s < p.s + p.v * .95; i++) {
-    const o = L.things[i], k = KIND[o.kind], du = Math.abs(p.u - o.u), ds = o.s - p.s;
-    if (o.kind === "ramp") { if (Math.abs(ds) < k.len && du < k.w / 2 + .1 && p.h <= rampH(-ds) + .35) ground = rampH(-ds); continue; }
+    const o = L.things[i], k = KIND[o.kind], du = Math.abs(p.u - o.u), ds = (o.s - p.s) * wide;
+    if (k.len) { if (Math.abs(ds) < k.len && du < k.w / 2 + .1 && p.h <= rampH(-ds, k.k) + .35) { ground = rampH(-ds, k.k); p.ramp = k; } continue; }
     if (ds > 0 && du < k.w / 2 + .5) p.warn = Math.max(p.warn, 1 - ds / (p.v * .95));
-    if (o.hit || o.s < s0 - .4 || o.s > p.s + .4) continue;
+    if (o.hit || o.bt || o.s < s0 - .4 / wide || o.s > p.s + .4 / wide) continue;
     if (du < k.w / 2 + .22 && p.h < k.h) {
       o.hit = true; if (p.turbo > 0) { p.light += .06; p.ev.push({ e: "smash", o }); continue; } if (p.hurt > 0) continue;
+      const away = p.u < o.u ? -1 : 1;
+      if (o.kind === "bump") { const d = Math.abs(o.u + away * 3.2) > HALF - .6 ? -away : away; o.bt = p.t; p.vu = d * 8.5; p.air = true; p.airT = 0; p.vh = 6.5; p.h = Math.max(p.h, .3); p.v += 2; p.rail = null; p.ev.push({ e: "bounce", o, side: d }); continue; }   // 굴림대: 느려지지 않고 옆 칸으로 튕겨 오른다
+      if (o.kind === "drum") { p.v *= .72; p.hurt = .4; p.hits++; p.charge = 0; p.vu += away * 2.5; p.ev.push({ e: "roll", o, side: -away }); continue; }   // 통: 조금 느려지고, 통이 앞으로 굴러간다
       p.v *= .38; p.hurt = 1.5; p.hits++; p.light *= .5; p.boost = p.burst = p.charge = 0; p.vu += (p.u < o.u ? -1 : 1) * 7; p.ev.push({ e: "crash", o });
     } else if (!o.near && du < k.w / 2 + 1.3) { o.near = true; p.near++; p.light += .05; p.ev.push({ e: p.h > .3 && du < k.w / 2 ? "over" : "near", o }); }
   }
-  if (!p.air) {
+  // 바닥의 발판과 물, 그리고 난간에 올라서기
+  if (!p.done) {
+    for (const o of L.spots || []) if (!o.hit && !p.air && !p.rail && o.s >= s0 - 2.5 && o.s <= p.s + 2.5 && Math.abs(o.u - p.u) < 1.5) { o.hit = true; if (o.kind === "pad") { p.boost = Math.max(p.boost, 1.2); p.v += 5; p.ev.push({ e: "boost", k: .8 }); } else if (!(p.turbo > 0)) { p.slip = 1.1; p.vu *= 1.4; p.ev.push({ e: "slip" }); } }
+    if (!p.rail && !ground) for (const q of L.rails || []) { const x = p.s - q.s, du = Math.abs(p.u - q.u); if (x > -.3 && x < q.len - 5 && (p.air ? p.vh < 0 && p.h < RAIL + .15 && du < .9 : du < (x < 3 ? 1 : .5))) { p.rail = q; p.railT = 0; p.air = p.onRamp = false; p.slip = 0; p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt); p.ev.push({ e: "grind" }); } }
+  }
+  if (p.rail) { /* 높이는 위에서 정했다 */ }
+  else if (!p.air) {
     if (ground > 0) { p.h = ground; p.onRamp = true; }
-    else if (p.onRamp) { p.onRamp = false; p.air = true; p.airT = 0; p.vh = clamp(p.v * .27, 6, 11.5); p.ev.push({ e: "launch" }); }
+    else if (p.onRamp) { p.onRamp = false; p.air = true; p.airT = 0; const [m, lo, hi] = (p.ramp || KIND.ramp).up; p.vh = clamp(p.v * m, lo, hi); if (p.ramp?.push) p.boost = Math.max(p.boost, p.ramp.push); p.ev.push({ e: "launch" }); }
     else if (input.jump) { p.air = true; p.airT = 0; p.vh = 7.6; p.ev.push({ e: "jump" }); }
     else p.h = 0;
   }
   if (p.air) {
     p.airT += dt; p.vh -= GRAV * dt; p.h += p.vh * dt;
-    if (p.airT > .22) p.spin += p.steer * 8.5 * dt;                       // 공중에서 기울이면 돈다
+    if (p.airT > .22) { const w = p.steer * 8.5 * dt; p.spin += w; p.gauge = Math.min(FILL, p.gauge + Math.abs(w) / (Math.PI * 2) * TWIRL); }                       // 공중에서 기울이면 돈다
     if (p.h <= ground && p.vh < 0) {
       const turns = Math.round(Math.abs(p.spin) / (Math.PI * 2)); p.air = false; p.h = ground; p.light += turns * .12;
       p.ev.push({ e: "land", k: clamp(-p.vh / 11, 0, 1), turns }); p.vh = 0;
     }
-  } else p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt), Math.abs(p.spin % (Math.PI * 2)) < .02 && (p.spin = 0);
+  } else if (p.slip > .25) p.spin += (p.vu < 0 ? -1 : 1) * Math.PI * 2 * dt / .85;   // 물 위에서 한 바퀴 핑 돈다
+  else p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt), Math.abs(p.spin % (Math.PI * 2)) < .02 && (p.spin = 0);
 
   while (p.oi < L.orbs.length && L.orbs[p.oi].s < p.s - 3) p.oi++;
-  for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7; i++) {
-    const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7) continue;
+  for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7 / wide; i++) {
+    const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7 / wide) continue;
     if (Math.abs(o.u - p.u) < 1.15 && Math.abs(o.h - .7 - p.h) < 1.5) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + 1); p.light += .022; p.ev.push({ e: "orb", o }); }
   }
   while (p.ii < L.items.length && L.items[p.ii].s < p.s - 3) p.ii++;
-  for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item" }); } }
+  for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9 / wide; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item", o }); } }
   if (p.gauge >= FILL && p.items < POCKET) { p.gauge = 0; p.items++; p.ev.push({ e: "item" }); }   // 주머니가 차 있으면 가득 찬 채 기다렸다가, 하나 쓰면 채워진다
   if (p.light >= 1) { p.light = 0; p.burst = 3.2; p.ev.push({ e: "burst" }); }
   if (!p.done && p.s >= L.len) { p.done = true; p.end = p.t; p.ev.push({ e: "finish" }); }

@@ -11,7 +11,7 @@ vec3 bodyN(vec3 alb,float gloss,vec3 n){vec3 v=normalize(cameraPosition-vP);vec3
  vec3 r=reflect(-v,n);c+=env(r,3.2)*(pow(1.-nv,2.6)*1.15+.04*gloss);                                   // 하늘빛이 테두리를 친다
  float lamp=pow(max(0.,cos((uPS.x-6.)*.2417)),14.);c+=(alb+.05)*vec3(1.,.55,.18)*lamp*max(0.,n.y*.6+.4)*1.3*(1.-mx.y)*(1.-P(10).y);   // 지나가는 가로등
  c+=(alb+.03)*vec3(1.,.86,.64)*uSpot*(max(0.,n.y*.75+.25)*1.5+pow(1.-nv,3.)*.5);                          // 위에서 비추는 조명
- vec3 g=vP-uPl;float dn=max(0.,-n.y*.55+.45);c+=(alb+.04)*uGlow*dn*.85/(dot(g,g)*2.2+.25);c+=(alb+.05)*headCol()*uHead.x*max(0.,-n.z*.5+.1)*.14;c+=(alb+.06)*vec3(1.,.36,.08)*uSpark.w*max(0.,.4-n.y*.4+dot(n,normalize(uSpark.xyz-vP))*.5)*1.6;
+ vec3 g=vP-uPl;float dn=max(0.,-n.y*.55+.45);c+=(alb+.04)*uGlow*dn*.85/(dot(g,g)*2.2+.25);c+=(alb+.05)*headCol()*uHead.x*max(0.,-n.z*.5+.1)*.14;c+=(alb+.06)*vec3(1.,.36,.08)*uSpark.w*max(0.,.4-n.y*.4+dot(n,normalize(uSpark.xyz-vP))*.5)*1.6;c+=uPop*((alb*.5+.10)*pow(1.-nv,2.)*1.5+alb*.30);   // 먹은 빛이 테두리와 옷에 번진다
  return c;}
 vec3 body(vec3 alb,float gloss){return bodyN(alb,gloss,normalize(vN));}`;
 const FS = COMMON + `void main(){setW(uPS.x);vec3 mx=P(5);vec3 n=normalize(vN);vec3 c=body(vC,.6);float lum=max(vC.r,vC.g);
@@ -62,9 +62,9 @@ export function buildRider(riderGltf, boardGltf) {
   const api = { root, lit, board, pos, st, wheelWorld: [V(), V()], handWorld: [V(), V()] };
   api.update = (p, input, dt, t) => {
     const slide = p.slide, turn = p.steer, rush = p.rush * (1 - st.rest), surge = cl(p.rushV / 2.9, -1, 1), kickUp = Math.max(0, surge);   // surge: 힘이 붙는 순간 +, 빠지는 순간 -
-    st.bumpV += (-st.bump * 160 - st.bumpV * 14) * dt; st.bump += st.bumpV * dt; for (const e of p.ev) { if (e.e === "land") st.bumpV += 2 + e.k * 7; if (e.e === "crash") { st.bumpV += 7; st.hurt = 1; } if (e.e === "jump" || e.e === "launch") st.bumpV -= 4; }
+    st.bumpV += (-st.bump * 160 - st.bumpV * 14) * dt; st.bump += st.bumpV * dt; for (const e of p.ev) { if (e.e === "land") st.bumpV += 2 + e.k * 7; if (e.e === "roll" || e.e === "bounce" || e.e === "grind") st.bumpV += 4; if (e.e === "crash") { st.bumpV += 7; st.hurt = 1; } if (e.e === "jump" || e.e === "launch") st.bumpV -= 4; }
     st.hurt = ease(st.hurt, 0, 2.4, dt); st.tuck = ease(st.tuck, input.tuck || p.boost > 0 || p.burst > 0 ? 1 : 0, 5, dt); st.air = ease(st.air, p.air && p.airT > .12 ? 1 : 0, 8, dt);
-    st.lean = ease(st.lean, cl(p.vu / 11, -1, 1), 9, dt); st.yaw = ease(st.yaw, -turn * (slide * 1.02 + .10) - p.vu * .012, 10, dt);
+    st.lean = ease(st.lean, cl(p.vu / 11, -1, 1), 9, dt); st.yaw = ease(st.yaw, -turn * (slide * 1.02 + .10) - p.vu * .012 - (p.rail ? 1.15 : 0), 10, dt);
     st.rest = ease(st.rest, p.done && p.v < 7 ? 1 : 0, 2.2, dt); const rs = st.rest * st.rest * (3 - 2 * st.rest);
     const c = lerp(cl(.30 * Math.abs(st.plant) + .32 + .42 * st.tuck + .34 * slide * Math.abs(turn) + .10 * slide + .20 * st.air + .30 * rush * (1 - st.tuck) + .10 * kickUp + st.bump + Math.sin(t * 7) * .008, .16, .96), .14 + Math.sin(t * 1.7) * .012, rs), jit = Math.sin(t * 47) * .004 * p.v / 40 * (1 + rush);
     // 땅 짚기: 미끄러지며 돌거나 한쪽으로 끝까지 꺾은 채 버티면 안쪽 손이 땅에 닿는다. plant의 부호는 도는 쪽(+ 오른쪽)

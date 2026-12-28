@@ -6,27 +6,57 @@ export const cos = (x) => sin(x + Math.PI / 2);
 export const ACT = 480, HALF = 6.6;
 const X = [[30, .009, 0], [12, .021, 1.3], [3.5, .045, .4]], Y = [[3.2, .019, .5], [1.1, .051, 0]], DROP = .17;
 const sum = (T, s, d) => T.reduce((a, [k, f, p]) => a + (d === 0 ? k * sin(s * f + p) : d === 1 ? k * f * cos(s * f + p) : -k * f * f * sin(s * f + p)), 0);
-export const roadX = (s) => sum(X, s, 0), roadY = (s) => sum(Y, s, 0) - DROP * s;
-export const slopeX = (s) => sum(X, s, 1), slopeY = (s) => sum(Y, s, 1) - DROP, bend = (s) => sum(X, s, 2);
+/** 큰 굽이: 켜진 스테이지에서만 막이 바뀌는 자리마다 길이 약 100도 꺾인다. TURNS는 꺾이는 쪽(+ 오른쪽)이고, 하늘 전환도 이 표를 쓴다.
+ *  [어디서부터, 몇 m 동안, 기울기를 얼마나 바꾸나]를 이어 붙인다. course()가 스테이지에 맞춰 켜고 끈다 */
+export const TURNS = [1, -1, -1, 1, -1], BEND = 150; let big = 0;
+/** 0 큰 굽이 없음, 1 별 그리는 거리, 2 소나기 언덕, 3 거울 사막(옆으로는 완만하고 높낮이가 없다) */
+export const bendy = (n) => { big = +n || 0; };
+/** 막 i가 시작하는 자리 */
+export const edge = (i) => i * ACT, actAt = (s) => Math.floor(s / ACT);
+/** 지나온 막(소수) */
+export const dayAt = (s) => s / ACT;
+/** 소나기 언덕의 이야기 시계. 하늘, 비, 토끼, 달의 때는 이 값으로 잰다. 공룡이 혼자 나올 때, 토끼와 맞설 때, 토끼가 웃을 때는 멈춰 기다린다 */
+/** 소나기 언덕의 길을 볼거리의 때로 바꾼다. 붉은 별의 때(2~4)는 막 하나 안에서 두 배로 빨리 흐른다 */
+export const stormDay = (s) => { const d = s / ACT; return d < 2 ? d : d < 3 ? 2 * d - 2 : d + 1; };
+export const tale = (d) => (d < 4.10 ? d : d < 4.54 ? 4.10 : d < 4.785 ? d - .44 : d < 5.205 ? 4.345 : d < 5.615 ? d - .86 : d < 5.755 ? 4.755 : d - 1);
+const STEEP = 1.2, WAVE = .4, KEYS = [[90, 0]]; TURNS.forEach((d, i) => { const s = edge(i + 1); KEYS.push([s - 25, -d * STEEP], [s + BEND, d * STEEP]); if (TURNS[i + 1] === -d) KEYS.push([s + 285, d * .25]); }); KEYS.push([edge(TURNS.length + 1) - 90, 0]);
+// 소나기 언덕: [자리, 거기서의 기울기]. 값이 바뀌는 짧은 구간이 급커브다
+const STORM = [[0, .55], [60, 1.05], [165, 1.05], [262, -1.25], [385, -1.25], [480, 1.2], [625, 1.2], [718, -1.2], [860, -1.2], [985, .8], [1190, .8], [1310, -.8], [1505, -.6], [1600, .7], [1650, .7], [1750, -.6], [2355, -.6], [2460, 1.2], [2510, 1.2], [2610, -1.1], [2705, -1.1], [2810, 0]];
+const partsOf = (keys, k0 = 0) => [[-1000, 1, k0], ...keys.slice(1).map(([s, k], i) => [keys[i][0], s - keys[i][0], k - keys[i][1]])].filter((q) => q[2]);
+const ALL = [[], partsOf(KEYS), partsOf(STORM, STORM[0][1]), []], MOST = Math.max(...ALL.map((q) => q.length));
+/** 셰이더에 넘길 굽이 표. 길이가 다른 표는 닿지 않는 자리로 채운다 */
+export const partsFor = (n) => Array.from({ length: MOST }, (_, i) => ALL[n][i] ?? [1e6, 1, 0]);
+const part = (s, d) => { let r = 0; for (const [a, w, k] of ALL[big]) { const x = s - a, y = x <= 0 ? 0 : x >= w ? 1 : x / w; r += k * (d === 0 ? w * y * y * y * (1 - .5 * y) + (x > w ? x - w : 0) : d === 1 ? y * y * (3 - 2 * y) : 6 * y * (1 - y) / w); } return r; }, turn = (s, d) => (big && big !== 3 ? part(s, d) : 0);
+export const turnX = (s) => turn(s, 0);
+/** 길이 비스듬한 만큼 s 1m가 실제로는 몇 m인가. 큰 굽이가 없으면 1 */
+export const stretch = (s) => { if (!big) return 1; const k = slopeX(s); return Math.sqrt(1 + k * k); };
+const wave = (s, d) => (big ? WAVE * sum(X, s, d) : sum(X, s, d));
+export const roadX = (s) => wave(s, 0) + turn(s, 0), roadY = (s) => (big === 3 ? 0 : sum(Y, s, 0) - DROP * s);
+export const slopeX = (s) => wave(s, 1) + turn(s, 1), slopeY = (s) => (big === 3 ? 0 : sum(Y, s, 1) - DROP), bend = (s) => wave(s, 2) + turn(s, 2);
 /** 길 좌표 → 세계 좌표 */
 export function at(s, u, h = 0) { const k = slopeX(s), l = Math.hypot(1, k); return [roadX(s) + u / l, roadY(s) + h, -s + (u * k) / l]; }
 // 셰이더도 같은 표에서 길을 만든다. 둘이 어긋날 수 없다.
 const g = (T, d) => T.map(([k, f, p]) => (d ? `${(k * f).toFixed(6)}*cos(s*${f.toFixed(4)}+${p.toFixed(2)})` : `${k.toFixed(3)}*sin(s*${f.toFixed(4)}+${p.toFixed(2)})`)).join("+");
 export const trackGLSL = `
-float roadX(float s){return ${g(X, 0)};} float slopeX(float s){return ${g(X, 1)};}
-float roadY(float s){return ${g(Y, 0)}-${DROP}*s;} float slopeY(float s){return ${g(Y, 1)}-${DROP};}`;
+uniform float uTurn;uniform vec3 TP[${MOST}];
+float roadX(float s){float r=${g(X, 0)};if(uTurn>.5)r*=${WAVE};if(uTurn>.5&&uTurn<2.5){for(int i=0;i<${MOST};i++){vec3 q=TP[i];float x=s-q.x,y=clamp(x/q.y,0.,1.);r+=q.z*(q.y*y*y*y*(1.-.5*y)+max(0.,x-q.y));}}return r;}
+float slopeX(float s){float r=${g(X, 1)};if(uTurn>.5)r*=${WAVE};if(uTurn>.5&&uTurn<2.5){for(int i=0;i<${MOST};i++){vec3 q=TP[i];float y=clamp((s-q.x)/q.y,0.,1.);r+=q.z*y*y*(3.-2.*y);}}return r;}
+float roadY(float s){if(uTurn>2.5)return 0.;return ${g(Y, 0)}-${DROP}*s;}
+float slopeY(float s){if(uTurn>2.5)return 0.;return ${g(Y, 1)}-${DROP};}`;
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export const LANES = [-4.8, -1.6, 1.6, 4.8];
-export const KIND = { barrier: { w: 2.6, h: .8 }, drum: { w: 1.7, h: 1.7 }, ramp: { w: 3.6, len: 2.6 } };
+export const KIND = { barrier: { w: 2.6, h: .8 }, drum: { w: 1.7, h: 1.7 }, bump: { w: 2.6, h: .8 },
+  // 점프대 셋: k 높이의 배, up 속도가 솟는 힘으로 바뀌는 비율과 그 끝값. 보통 / 가파른 것(높이) / 낮고 넓은 것(멀리, 빨라진다)
+  ramp: { w: 3.6, len: 2.6, k: 1, up: [.27, 6, 11.5] }, kick: { w: 2.9, len: 2.6, k: 1.6, up: [.32, 8, 12.5] }, long: { w: 4.6, len: 2.6, k: .62, up: [.20, 5, 9], push: 1.1 } };
 /** 한 판의 배치. 줄마다 지나갈 칸을 먼저 정하고, 빛알은 그 칸들을 잇는다 — 빛알이 곧 길잡이다. */
 export function layout(seed, acts = 9) {
-  const LENGTH = ACT * acts;
+  const LENGTH = edge(acts);
   const r = rng(seed), things = [], orbs = [], path = [{ s: 0, u: 0 }];
   let lane = r() < .5 ? 1 : 2, s = 110;
   while (s < LENGTH - 90) {
-    const into = s % ACT, p = s / LENGTH;
+    const i = actAt(s), into = s - edge(i), p = s / LENGTH;
     if (into < 45 || into > ACT - 35) { s += 20; continue; }          // 문 앞뒤는 비워 둔다
     const prev = path[path.length - 1];
     lane = Math.max(0, Math.min(3, lane + (r() < .28 ? 0 : r() < .5 ? -1 : 1)));
@@ -51,4 +81,29 @@ export function layout(seed, acts = 9) {
     items.push({ s: m, u: far[Math.floor(r2() * far.length)], h: .9 }); from = m + 170 + r2() * 120;
   }
   return { things, orbs, items, path, len: LENGTH };
+}
+
+/** 스테이지마다 다른 달릴 거리를 길에 얹는다. 배치의 뼈대(지나갈 칸)는 그대로다.
+ *  mix: ramps 나올 점프대들, bump 막대가 튕기는 굴림대로 바뀌는 비율, rail 난간, pad 가속 발판, slick 미끄러운 물 */
+export function tricks(L, seed, mix, calmAt) {
+  const r = rng(seed + 777), P = L.path.slice(); L.rails = []; L.spots = [];
+  for (const o of L.things) {
+    if (o.kind === "barrier" && r() < mix.bump) o.kind = "bump";
+    if (o.kind !== "ramp") continue; o.kind = mix.ramps[Math.floor(r() * mix.ramps.length)]; if (o.kind === "ramp") continue;
+    const k = KIND[o.kind], v = 36, vh = Math.max(k.up[1], Math.min(k.up[2], v * k.up[0])); let n = 0;   // 빛알도 새 포물선을 따른다
+    for (const q of L.orbs) if (q.h > 1 && q.u === o.u && q.s > o.s && q.s < o.s + 30) { q.s = o.s + 7 + n++ * 5.6; const t = (q.s - o.s - 2.6) / v; q.h = Math.max(.7, 1.17 * k.k + vh * t - 10 * t * t + .7); }
+  }
+  for (let i = 1; i < P.length - 2; i++) {
+    const a = P[i], b = P[i + 1], m = (a.s + b.s) / 2, x = r(), y = r(), z = r(); if (a.s < L.from + 150 || calmAt(a.s) || calmAt(m) || calmAt(b.s) || b.s - a.s > 90) continue;
+    if (L.things.some((o) => KIND[o.kind].len && Math.abs(o.s - a.s) < 4)) continue;   // 점프대에서 날아가는 동안은 비워 둔다
+    const free = (s0, s1, u, w) => ![...L.things, ...L.items].some((o) => o.s > s0 && o.s < s1 && Math.abs(o.u - u) < w), s0 = a.s + (a.u === b.u ? 9 : 15), len = Math.floor((b.s - 7 - s0) / 2) * 2;
+    if (x < mix.rail && len >= 14 && free(a.s + 4, b.s - 4, b.u, 1.7)) {
+      L.rails.push({ s: s0, u: b.u, len }); L.path.push({ s: s0, u: b.u });
+      for (const q of L.orbs) if (q.s > a.s && q.s < b.s && q.h < 1) { const t = Math.min(1, (q.s - a.s) / (s0 - a.s)); q.u = a.u + (b.u - a.u) * t * t * (3 - 2 * t); if (q.s > s0) q.h = 1.25; }
+      continue;
+    }
+    if (y < mix.pad) L.spots.push({ s: m, u: (a.u + b.u) / 2, kind: "pad" });
+    if (z < mix.slick) { const f = LANES.filter((l) => Math.abs(l - (a.u + b.u) / 2) > 2.9 && free(m - 9, m + 9, l, 1.9)); if (f.length) L.spots.push({ s: m, u: f[Math.floor(z / mix.slick * f.length)], kind: "slick" }); }
+  }
+  L.path.sort((a, b) => a.s - b.s); L.orbs.sort((a, b) => a.s - b.s);
 }
