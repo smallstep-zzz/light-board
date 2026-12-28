@@ -4,7 +4,7 @@ export const WORDS = {
   ko: {
     score: "점수", high: "최고 점수", gold: "금빛 길", golden: "어렵지만 더 빨라진다",
     play: "내려가기", ranks: "순위 보기", lean: "기울이기", down: "↓ 누른 채 ← →", drift: "미끄러지기, 놓으면 가속", space: "스페이스", jump: "뛰어넘기", tuck: "몸 낮춰 빠르게", zap: "번개 쓰기, 잠깐 광속", light: "빛 50개", charge: "번개 하나 채워짐",
-    drag: "좌우로 밀기", follow: "옆 칸으로, 누른 채 끌면 따라온다", two: "아래로 밀고 버티기", up: "톡 치기, 위로 밀기", air: "높이 떠서 옆으로 밀기", spin: "한 바퀴 돌기", bolt: "아래 번개", flash: "잠깐 광속",
+    drag: "대고 좌우로 끌기", follow: "손가락 따라 움직이기", two: "두 손가락 누르기", up: "톡 치기, 위로 밀기", air: "높이 떠서 옆으로 밀기", spin: "한 바퀴 돌기", bolt: "아래 번개", flash: "잠깐 광속",
     paused: "멈춤", resume: "이어서 타기", home: "스테이지 고르기", ended: "도착", save: "이름 남기기", again: "다시 내려가기", close: "닫기", name: ", 이름 (15글자까지)", send: "남기기", open: "이름, 국기, 동네는 누구나 볼 수 있습니다. 셋이 모두 같으면 가장 빠른 기록만 남습니다.", flag: "국기", noflag: "고르지 않음",
     screen: "LightFall 게임 화면", stages: "스테이지", use: "번개 쓰기", pause: "멈추기", sound: "소리", music: "음악", effects: "효과음",
     sec: "{}초", time: "내려온 시간", got: "모은 빛", hits: "부딪힘", best: "가장 빠른 기록", ranking: "{} 순위", mine: "이번 기록 {}", world: "전세계", place: "{}위", out: "이번에는 100위 안에 들지 못했습니다.", check: "순위를 확인하는 중", load: "불러오는 중", empty: "아직 기록이 없습니다. 첫 이름을 남겨 보세요.",
@@ -13,7 +13,7 @@ export const WORDS = {
   en: {
     score: "Score", high: "Top score", gold: "Golden line", golden: "Harder, but faster",
     play: "Drop in", ranks: "Leaderboard", lean: "Lean", down: "Hold ↓ and ← →", drift: "Slide, release to boost", space: "Space", jump: "Jump", tuck: "Tuck for speed", zap: "Use a bolt: a burst of light speed", light: "50 lights", charge: "Fill one bolt",
-    drag: "Swipe sideways", follow: "Change lane, or hold and drag", two: "Swipe down and hold", up: "Tap or swipe up", air: "Swipe sideways in a big jump", spin: "Spin", bolt: "Bolt below", flash: "A burst of light speed",
+    drag: "Touch and drag", follow: "Follow your finger", two: "Two fingers", up: "Tap or swipe up", air: "Swipe sideways in a big jump", spin: "Spin", bolt: "Bolt below", flash: "A burst of light speed",
     paused: "Paused", resume: "Keep riding", home: "Choose a stage", ended: "Arrived", save: "Save my name", again: "Ride again", close: "Close", name: " · Name (up to 15 characters)", send: "Save", open: "Anyone can see your name and flag. For the same name and flag, only the fastest time is kept.", flag: "Flag", noflag: "No flag",
     screen: "LightFall game screen", stages: "Stages", use: "Use a bolt", pause: "Pause", sound: "Sound", music: "Music", effects: "Effects",
     sec: "{} s", time: "Time", got: "Lights", hits: "Crashes", best: "Best time", ranking: "{}: Leaderboard", mine: "This run: {}", world: "World", place: "#{}", out: "This run didn't make the top 100.", check: "Checking your rank", load: "Loading", empty: "No times yet. Be the first to leave your name.",
@@ -24,7 +24,7 @@ export const WORDS = {
   ja: {
     score: "スコア", high: "最高スコア", gold: "金色の道", golden: "難しいけれど速くなる",
     play: "滑り出す", ranks: "ランキング", lean: "体を傾ける", down: "↓ を押しながら ← →", drift: "スライド、離すと加速", space: "スペース", jump: "ジャンプ", tuck: "低い姿勢で加速", zap: "稲妻を使う、一瞬だけ光速", light: "光を50個", charge: "稲妻が1つたまる",
-    drag: "左右にスワイプ", follow: "隣のレーンへ。押したまま動かすとついてくる", two: "下にスワイプして押さえる", up: "タップか上にスワイプ", air: "高く跳んで横にスワイプ", spin: "1回転", bolt: "下の稲妻", flash: "一瞬だけ光速",
+    drag: "触れて左右へ", follow: "指についてくる", two: "2本指", up: "タップか上にスワイプ", air: "高く跳んで横にスワイプ", spin: "1回転", bolt: "下の稲妻", flash: "一瞬だけ光速",
     paused: "一時停止", resume: "続ける", home: "ステージを選ぶ", ended: "到着", save: "名前を残す", again: "もう一度滑る", close: "閉じる", name: "・名前（15文字まで）", send: "残す", open: "名前と国旗は誰でも見ることができます。名前と国旗が同じ場合は、いちばん速い記録だけが残ります。", flag: "国旗", noflag: "選ばない",
     screen: "LightFall ゲーム画面", stages: "ステージ", use: "稲妻を使う", pause: "一時停止", sound: "サウンド", music: "音楽", effects: "効果音",
     sec: "{}秒", time: "タイム", got: "集めた光", hits: "衝突", best: "ベストタイム", ranking: "{} ランキング", mine: "今回の記録 {}", world: "世界", place: "{}位", out: "今回は100位以内に入りませんでした。", check: "順位を確認しています", load: "読み込み中", empty: "まだ記録がありません。最初の名前を残してみませんか。",
@@ -35,7 +35,7 @@ export const WORDS = {
   "zh-Hans": {
     score: "得分", high: "最高得分", gold: "金色路线", golden: "更难，但更快",
     play: "出发", ranks: "排行榜", lean: "倾斜身体", down: "按住 ↓ 再按 ← →", drift: "侧滑，松开后加速", space: "空格", jump: "跳跃", tuck: "压低身体加速", zap: "使用闪电，瞬间光速", light: "50 个光点", charge: "充满一道闪电",
-    drag: "左右滑动", follow: "换一条道，按住拖动则跟随手指", two: "向下滑并按住", up: "轻点或向上滑", air: "高高跃起时左右滑", spin: "转一圈", bolt: "下方的闪电", flash: "瞬间光速",
+    drag: "按住左右滑动", follow: "跟随手指移动", two: "双指按住", up: "轻点或向上滑", air: "高高跃起时左右滑", spin: "转一圈", bolt: "下方的闪电", flash: "瞬间光速",
     paused: "已暂停", resume: "继续", home: "选择关卡", ended: "到达", save: "留下名字", again: "再滑一次", close: "关闭", name: " · 名字（最多 15 个字）", send: "保存", open: "所有人都能看到你的名字和旗帜。名字和旗帜都相同时，只保留最快的成绩。", flag: "旗帜", noflag: "不选择",
     screen: "LightFall 游戏画面", stages: "关卡", use: "使用闪电", pause: "暂停", sound: "声音", music: "音乐", effects: "音效",
     sec: "{} 秒", time: "用时", got: "收集的光", hits: "碰撞", best: "最快成绩", ranking: "{} 排行榜", mine: "本次成绩 {}", world: "全球", place: "第 {} 名", out: "这次没有进入前 100 名。", check: "正在查询排名", load: "加载中", empty: "还没有成绩。来留下第一个名字吧。",
@@ -46,7 +46,7 @@ export const WORDS = {
   "zh-Hant": {
     score: "得分", high: "最高得分", gold: "金色路線", golden: "更難，但更快",
     play: "出發", ranks: "排行榜", lean: "傾斜身體", down: "按住 ↓ 再按 ← →", drift: "側滑，放開後加速", space: "空白鍵", jump: "跳躍", tuck: "壓低身體加速", zap: "使用閃電，瞬間光速", light: "50 個光點", charge: "充滿一道閃電",
-    drag: "左右滑動", follow: "換一條道，按住拖動則跟隨手指", two: "向下滑並按住", up: "輕點或向上滑", air: "高高躍起時左右滑", spin: "轉一圈", bolt: "下方的閃電", flash: "瞬間光速",
+    drag: "按住左右滑動", follow: "跟著手指移動", two: "雙指按住", up: "輕點或向上滑", air: "高高躍起時左右滑", spin: "轉一圈", bolt: "下方的閃電", flash: "瞬間光速",
     paused: "已暫停", resume: "繼續", home: "選擇關卡", ended: "抵達", save: "留下名字", again: "再滑一次", close: "關閉", name: " · 名字（最多 15 個字）", send: "儲存", open: "所有人都看得到你的名字和旗幟。名字和旗幟都相同時，只保留最快的成績。", flag: "旗幟", noflag: "不選擇",
     screen: "LightFall 遊戲畫面", stages: "關卡", use: "使用閃電", pause: "暫停", sound: "聲音", music: "音樂", effects: "音效",
     sec: "{} 秒", time: "時間", got: "收集的光", hits: "碰撞", best: "最快成績", ranking: "{} 排行榜", mine: "本次成績 {}", world: "全球", place: "第 {} 名", out: "這次沒有進入前 100 名。", check: "正在查詢排名", load: "載入中", empty: "還沒有成績。來留下第一個名字吧。",
@@ -57,7 +57,7 @@ export const WORDS = {
   de: {
     score: "Punkte", high: "Höchste Punktzahl", gold: "Goldene Linie", golden: "Schwerer, aber schneller",
     play: "Losfahren", ranks: "Rangliste", lean: "Lehnen", down: "↓ halten und ← →", drift: "Sliden, loslassen für Schub", space: "Leertaste", jump: "Springen", tuck: "Ducken für mehr Tempo", zap: "Blitz: kurz Lichttempo", light: "50 Lichter", charge: "Füllen einen Blitz",
-    drag: "Seitlich wischen", follow: "Spur wechseln, oder halten und ziehen", two: "Nach unten wischen und halten", up: "Tippen oder nach oben wischen", air: "Im hohen Sprung seitlich wischen", spin: "Drehung", bolt: "Blitz unten", flash: "Kurz Lichttempo",
+    drag: "Halten und ziehen", follow: "Folgt dem Finger", two: "Zwei Finger", up: "Tippen oder nach oben wischen", air: "Im hohen Sprung seitlich wischen", spin: "Drehung", bolt: "Blitz unten", flash: "Kurz Lichttempo",
     paused: "Pause", resume: "Weiterfahren", home: "Strecke wählen", ended: "Angekommen", save: "Namen eintragen", again: "Noch einmal", close: "Schließen", name: " · Name (bis 15 Zeichen)", send: "Eintragen", open: "Name und Flagge sind für alle sichtbar. Bei gleichem Namen und gleicher Flagge bleibt nur die schnellste Zeit.", flag: "Flagge", noflag: "Keine Flagge",
     screen: "LightFall Spielansicht", stages: "Strecken", use: "Blitz einsetzen", pause: "Pause", sound: "Ton", music: "Musik", effects: "Effekte",
     sec: "{} s", time: "Zeit", got: "Lichter", hits: "Zusammenstöße", best: "Bestzeit", ranking: "{}: Rangliste", mine: "Diese Fahrt: {}", world: "Weltweit", place: "Platz {}", out: "Diesmal hat es nicht für die Top 100 gereicht.", check: "Platzierung wird geprüft", load: "Wird geladen", empty: "Noch keine Zeiten. Trag dich als Erstes ein.",
@@ -68,7 +68,7 @@ export const WORDS = {
   fr: {
     score: "Score", high: "Meilleur score", gold: "Ligne dorée", golden: "Plus dure, mais plus rapide",
     play: "S'élancer", ranks: "Classement", lean: "Se pencher", down: "Maintenir ↓ et ← →", drift: "Glisser, relâcher pour accélérer", space: "Espace", jump: "Sauter", tuck: "Se baisser pour accélérer", zap: "Éclair : vitesse lumière", light: "50 lumières", charge: "Remplissent un éclair",
-    drag: "Glisser de côté", follow: "Changer de voie, ou maintenir et guider", two: "Glisser vers le bas et maintenir", up: "Toucher ou glisser vers le haut", air: "Glisser de côté en plein saut", spin: "Tour complet", bolt: "Éclair en bas", flash: "Vitesse lumière",
+    drag: "Toucher et glisser", follow: "Suit le doigt", two: "Deux doigts", up: "Toucher ou glisser vers le haut", air: "Glisser de côté en plein saut", spin: "Tour complet", bolt: "Éclair en bas", flash: "Vitesse lumière",
     paused: "Pause", resume: "Reprendre", home: "Choisir une piste", ended: "Arrivée", save: "Laisser mon nom", again: "Recommencer", close: "Fermer", name: " · Nom (15 caractères max.)", send: "Valider", open: "Votre nom et votre drapeau sont visibles par tous. À nom et drapeau identiques, seul le meilleur temps est gardé.", flag: "Drapeau", noflag: "Aucun drapeau",
     screen: "Écran de jeu LightFall", stages: "Pistes", use: "Utiliser un éclair", pause: "Mettre en pause", sound: "Son", music: "Musique", effects: "Effets",
     sec: "{} s", time: "Temps", got: "Lumières", hits: "Chocs", best: "Meilleur temps", ranking: "{} : classement", mine: "Cette descente : {}", world: "Monde", place: "n° {}", out: "Pas dans les 100 premiers cette fois.", check: "Vérification du classement", load: "Chargement", empty: "Aucun temps pour l'instant. Laissez le premier nom.",
@@ -79,7 +79,7 @@ export const WORDS = {
   es: {
     score: "Puntos", high: "Mejor puntuación", gold: "Línea dorada", golden: "Más difícil, pero más rápida",
     play: "Empezar", ranks: "Clasificación", lean: "Inclinarse", down: "Mantén ↓ y ← →", drift: "Derrapa y suelta para acelerar", space: "Espacio", jump: "Saltar", tuck: "Agáchate y ve más rápido", zap: "Rayo: un instante a la velocidad de la luz", light: "50 luces", charge: "Cargan un rayo",
-    drag: "Desliza a un lado", follow: "Cambia de carril, o mantén y arrastra", two: "Desliza hacia abajo y mantén", up: "Toca o desliza hacia arriba", air: "Desliza a un lado en un gran salto", spin: "Giro completo", bolt: "Rayo de abajo", flash: "Velocidad de la luz",
+    drag: "Toca y arrastra", follow: "Sigue tu dedo", two: "Dos dedos", up: "Toca o desliza hacia arriba", air: "Desliza a un lado en un gran salto", spin: "Giro completo", bolt: "Rayo de abajo", flash: "Velocidad de la luz",
     paused: "Pausa", resume: "Continuar", home: "Elegir pista", ended: "Llegada", save: "Dejar mi nombre", again: "Otra vez", close: "Cerrar", name: " · Nombre (máx. 15 caracteres)", send: "Guardar", open: "Cualquiera puede ver tu nombre y tu bandera. Con el mismo nombre y bandera solo se guarda el mejor tiempo.", flag: "Bandera", noflag: "Sin bandera",
     screen: "Pantalla de juego de LightFall", stages: "Pistas", use: "Usar un rayo", pause: "Pausar", sound: "Sonido", music: "Música", effects: "Efectos",
     sec: "{} s", time: "Tiempo", got: "Luces", hits: "Choques", best: "Mejor tiempo", ranking: "{}: clasificación", mine: "Esta bajada: {}", world: "Mundo", place: "n.º {}", out: "Esta vez no has entrado entre los 100 primeros.", check: "Comprobando tu puesto", load: "Cargando", empty: "Aún no hay tiempos. Deja el primer nombre.",
@@ -90,7 +90,7 @@ export const WORDS = {
   pt: {
     score: "Pontos", high: "Maior pontuação", gold: "Linha dourada", golden: "Mais difícil, porém mais rápida",
     play: "Descer", ranks: "Ranking", lean: "Inclinar", down: "Segure ↓ e ← →", drift: "Deslize e solte para acelerar", space: "Espaço", jump: "Pular", tuck: "Agache para ir mais rápido", zap: "Raio: um instante na velocidade da luz", light: "50 luzes", charge: "Carregam um raio",
-    drag: "Deslize para o lado", follow: "Muda de faixa, ou segure e arraste", two: "Deslize para baixo e segure", up: "Toque ou deslize para cima", air: "Deslize para o lado num salto alto", spin: "Giro completo", bolt: "Raio embaixo", flash: "Velocidade da luz",
+    drag: "Toque e arraste", follow: "Segue o seu dedo", two: "Dois dedos", up: "Toque ou deslize para cima", air: "Deslize para o lado num salto alto", spin: "Giro completo", bolt: "Raio embaixo", flash: "Velocidade da luz",
     paused: "Pausa", resume: "Continuar", home: "Escolher pista", ended: "Chegada", save: "Deixar meu nome", again: "De novo", close: "Fechar", name: " · Nome (até 15 caracteres)", send: "Salvar", open: "Todos podem ver o seu nome e a sua bandeira. Com nome e bandeira iguais, fica só o melhor tempo.", flag: "Bandeira", noflag: "Sem bandeira",
     screen: "Tela do jogo LightFall", stages: "Pistas", use: "Usar um raio", pause: "Pausar", sound: "Som", music: "Música", effects: "Efeitos",
     sec: "{} s", time: "Tempo", got: "Luzes", hits: "Batidas", best: "Melhor tempo", ranking: "{}: ranking", mine: "Esta descida: {}", world: "Mundo", place: "{}º", out: "Desta vez não entrou no top 100.", check: "Verificando a posição", load: "Carregando", empty: "Ainda não há tempos. Deixe o primeiro nome.",
@@ -101,7 +101,7 @@ export const WORDS = {
   it: {
     score: "Punti", high: "Punteggio migliore", gold: "Linea dorata", golden: "Più difficile, ma più veloce",
     play: "Parti", ranks: "Classifica", lean: "Inclinati", down: "Tieni ↓ e premi ← →", drift: "Scivola, lascia per accelerare", space: "Spazio", jump: "Salta", tuck: "Abbassati per andare più veloce", zap: "Fulmine: un attimo a velocità luce", light: "50 luci", charge: "Caricano un fulmine",
-    drag: "Scorri di lato", follow: "Cambia corsia, o tieni premuto e trascina", two: "Scorri in basso e tieni premuto", up: "Tocca o scorri verso l'alto", air: "Scorri di lato in un salto alto", spin: "Giro completo", bolt: "Fulmine in basso", flash: "Velocità luce",
+    drag: "Tocca e trascina", follow: "Segue il dito", two: "Due dita", up: "Tocca o scorri verso l'alto", air: "Scorri di lato in un salto alto", spin: "Giro completo", bolt: "Fulmine in basso", flash: "Velocità luce",
     paused: "Pausa", resume: "Riprendi", home: "Scegli la pista", ended: "Arrivo", save: "Lascia il nome", again: "Ancora", close: "Chiudi", name: " · Nome (max 15 caratteri)", send: "Salva", open: "Tutti possono vedere il tuo nome e la tua bandiera. A parità di nome e bandiera resta solo il tempo migliore.", flag: "Bandiera", noflag: "Nessuna bandiera",
     screen: "Schermata di gioco di LightFall", stages: "Piste", use: "Usa un fulmine", pause: "Metti in pausa", sound: "Audio", music: "Musica", effects: "Effetti",
     sec: "{} s", time: "Tempo", got: "Luci", hits: "Urti", best: "Tempo migliore", ranking: "{}: classifica", mine: "Questa discesa: {}", world: "Mondo", place: "{}º", out: "Questa volta non sei tra i primi 100.", check: "Controllo della posizione", load: "Caricamento", empty: "Ancora nessun tempo. Lascia il primo nome.",

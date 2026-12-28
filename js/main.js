@@ -14,7 +14,7 @@ import { buildAudio } from "./audio.js?v=21";
 import { buildShow } from "./show.js";
 import { buildStorm } from "./storm.js";
 import { buildTricks } from "./tricks.js";
-import { down, move, pad, read, up } from "./touch.js?v=11";
+import { down, move, pad, read, up } from "./touch.js?v=12";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
