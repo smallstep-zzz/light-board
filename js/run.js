@@ -3,7 +3,7 @@
 import { actAt, bend, bendy, edge, layout, lines, sin, stretch, tricks, ACT } from "./track.js";
 import { start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 3;
+export const RULES = 4;
 const FRAME = 4, MAXT = 600;
 
 export function course(seed, stage) {

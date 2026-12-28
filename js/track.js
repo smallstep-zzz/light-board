@@ -55,12 +55,12 @@ export const KIND = { barrier: { w: 2.6, h: .8 }, drum: { w: 1.7, h: 1.7 }, bump
 export function layout(seed, acts = 9) {
   const LENGTH = edge(acts);
   const r = rng(seed), things = [], orbs = [], path = [{ s: 0, u: 0 }];
-  let lane = r() < .5 ? 1 : 2, s = 110;
+  let lane = r() < .5 ? 1 : 2, s = 110, tilt = 0;   // tilt: 요즘 어느 쪽에 머물렀나. 머문 만큼 반대쪽으로 돌아온다
   while (s < LENGTH - 90) {
     const i = actAt(s), into = s - edge(i), p = s / LENGTH;
     if (into < 45 || into > ACT - 35) { s += 20; continue; }          // 문 앞뒤는 비워 둔다
     const prev = path[path.length - 1];
-    lane = Math.max(0, Math.min(3, lane + (r() < .28 ? 0 : r() < .5 ? -1 : 1)));
+    const go = r() < .28 ? 0 : r() < .5 + Math.max(-.45, Math.min(.45, tilt * .06)) ? -1 : 1; lane += lane + go < 0 || lane + go > 3 ? -go : go; tilt = tilt * .85 + LANES[lane];
     const ramp = r() < .24, u = LANES[lane];
     path.push({ s, u });
     if (ramp) things.push({ s, u, kind: "ramp" });
