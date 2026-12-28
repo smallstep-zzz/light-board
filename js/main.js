@@ -1,24 +1,24 @@
 import * as T from "three";
 import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
 import { BEND, TURNS, actAt, at, edge, roadY, slopeX, slopeY, stretch, turnX } from "./track.js";
-import { FILL, pilot, start } from "./play.js";
+import { FILL, FLOW, pilot, start } from "./play.js";
 import { advance, begin, course, pack } from "./run.js";
 import { board, finished, ticket } from "./rank.js";
 import { STAGES } from "./acts.js";
 import { MPH, secs, t as say } from "./lang.js";
 import { U, buildWorld, setAct } from "./world.js";
 import { buildRider } from "./rider.js?v=10";
-import { buildFx } from "./fx.js?v=29";
+import { buildFx } from "./fx.js?v=30";
 import { buildPost } from "./post.js";
-import { buildAudio } from "./audio.js?v=20";
+import { buildAudio } from "./audio.js?v=21";
 import { buildShow } from "./show.js";
 import { buildStorm } from "./storm.js";
 import { buildTricks } from "./tricks.js";
-import { move, press, steer } from "./touch.js?v=10";
+import { down, move, pad, read, up } from "./touch.js?v=11";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
-const store = { get: (k = stage) => { try { return +localStorage.getItem(bestKey(k)) || 0; } catch { return 0; } }, set: (v) => { try { localStorage.setItem(bestKey(stage), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
+const num = (n) => Math.round(n).toLocaleString("en-US"), store = { high: (v) => { const k = bestKey(stage) + "-score"; try { if (v !== undefined) localStorage.setItem(k, v); return +localStorage.getItem(k) || 0; } catch { return v || 0; } }, get: (k = stage) => { try { return +localStorage.getItem(bestKey(k)) || 0; } catch { return 0; } }, set: (v) => { try { localStorage.setItem(bestKey(stage), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
 const r = new T.WebGLRenderer({ canvas: $("canvas"), antialias: false, powerPreference: "high-performance" }); r.autoClear = false; r.setClearColor(0, 1);
 const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb?v=11`), [gr, gb, ...gp] = await Promise.all(["rider-fit", "board", "props", "vegas", "alley", "dawn", "canvas"].map(load));
 const { buildSalt } = STAGES.some((q) => q.key === "salt") ? await import("./salt.js") : { buildSalt: () => ({ size() {}, mirror() {}, update: () => ({}) }) };   // 보류한 스테이지는 있을 때만 부른다
@@ -37,9 +37,9 @@ function fresh(s = 0) { L = course(seed, stage); p = begin(L); log = null; told 
 const caption = (i) => { const c = $("#cap"); c.innerHTML = `<b>${acts[i].name}</b><i>${i + 1} / ${acts.length}</i>`; c.classList.toggle("high", !!acts[i].late); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); };
 
 // 조작
-const K = new Set(), LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], DOWN = ["ArrowDown", "KeyS"], USE = ["ShiftLeft", "ShiftRight", "KeyE"], UP = ["ArrowUp", "KeyW"], any = (a) => a.some((k) => K.has(k)); let hop = false, zap = false; const touch = new Map();
-const go = () => { if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
-const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); touch.clear(); };
+const K = new Set(), LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], DOWN = ["ArrowDown", "KeyS"], USE = ["ShiftLeft", "ShiftRight", "KeyE"], UP = ["ArrowUp", "KeyW"], any = (a) => a.some((k) => K.has(k)); let hop = false, zap = false, hand = pad(); const COARSE = matchMedia("(pointer: coarse)");
+const go = () => { if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); hand = pad(COARSE.matches ? p.u : null); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
+const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); hand.fingers.clear(); };
 const knobs = ["#music", "#effects"].map($), dial = () => { knobs.forEach((b, i) => { b.checked = sound[i]; }); $("#mute").classList.toggle("shut", !sound[0] && !sound[1]); };
 const turn = (i, v) => { sound[i] = v; audio.turn(i, v); dial(); try { localStorage.setItem("light-board-sound", sound.map(Number).join("")); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } };
 const hush = () => { const v = !sound[0] && !sound[1]; turn(0, v); turn(1, v); }; dial(); knobs.forEach((b, i) => { b.onchange = () => turn(i, b.checked); });
@@ -51,13 +51,13 @@ addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () 
 const choose = (k) => { pick(k); fresh(60); }; $("#stages").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.innerHTML = `<b>${q.name}</b><small></small>`; b.onclick = () => choose(k); return b; }));
 $("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = $("#save").onclick = () => board.open(stage); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#stop").onclick = (e) => { e.currentTarget.blur(); pause(true); };
-const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") touch.set(e.pointerId, press(e.clientX, e.clientY, performance.now(), p.u, Math.min(innerWidth, innerHeight))); }); cv.addEventListener("pointermove", (e) => { const q = touch.get(e.pointerId); if (q && move(q, e.clientX, e.clientY, performance.now())) hop = true; }); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => touch.delete(e.pointerId));
-function hands() { const l = any(LEFT), g = any(RIGHT); const ts = [...touch.values()]; const j = hop, z = zap; hop = zap = false; return { x: l || g ? g - l : steer(ts, p), brake: any(DOWN) || ts.length > 1, tuck: any(UP), jump: j, item: z }; }
+const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight), p); }); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now(), p)); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
+function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.aim = null; if (hand.aim !== null) return { ...read(hand, p, performance.now()), item: z }; return { x: g - l, brake: any(DOWN), tuck: any(UP), jump: j, item: z }; }
 
 let finish = 0, run = null, log = null, sent = null;   // run: 서버가 준 표, log: 순위를 매길 조작 기록
 function results() {
-  const time = p.end, best = store.get(), top = best ? Math.min(best, time) : time; store.set(top); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
-  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got} / ${L.orbs.length}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
+  const time = p.end, best = store.get(), top = best ? Math.min(best, time) : time, high = Math.max(store.high(), Math.round(p.score)); store.set(top); store.high(high); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
+  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got}</dd><dt>${say("gold")}</dt><dd>${p.gold} / ${L.lines.length}</dd><dt>${say("score")}</dt><dd>${num(p.score)}</dd><dt>${say("high")}</dt><dd>${num(high)}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
   board.result(stage, sent);
 }
 
@@ -67,6 +67,7 @@ function frame(dt) {
   advance(p, L, input, dt);
   if (mode === "title" && p.s > L.len - 40) fresh(60);
   for (const e of p.ev) { if (playing) audio.ev(e);
+    if (e.e === "trick" && playing) praise(e); if (e.e === "line") { kick = Math.max(kick, .9); flash = calm ? 0 : .10; post.fin.tint.value.set(1, .78, .30); }
     if (e.e === "crash") { shake = 1; flash = calm ? 0 : .22; post.fin.tint.value.set(1, .12, .10); } if (e.e === "roll") shake = Math.max(shake, .55); if (e.e === "bounce") { kick = Math.max(kick, .45); shake = Math.max(shake, .2); } if (e.e === "land") shake = Math.max(shake, .15 + e.k * .45); if (e.e === "boost") kick = Math.max(kick, .55 + e.k * .5);
     if (e.e === "turbo") { kick = Math.max(kick, .5); flash = calm ? 0 : .07; post.fin.tint.value.set(1, .75, .25); } if (e.e === "smash") { shake = Math.max(shake, .4); flash = calm ? 0 : .12; }
     if (e.e === "burst") { kick = 1.3; flash = calm ? .05 : .30; post.fin.tint.value.copy(U.uB.value[2]); }
@@ -113,8 +114,9 @@ function frame(dt) {
   audio.update(p, playing, wx.rain);
 }
 const draw = () => { salt.mirror(r, cam, fx.scene, rider.root); post.draw(world.envMat, world.scene, fx.scene, cam); };
-if (MPH) $("#unit").textContent = "mph"; let hud = 0; const spd = $("#spd"), got = $("#got"), alt = $("#alt i"), fill = $("#fill i");
-function ui() { if (++hud % 4) return; spd.textContent = Math.round(p.v * (MPH ? 1.305 : 2.1)); got.textContent = p.got; const pk = $("#pocket"); if (pk.dataset.n != p.items) pk.dataset.n = p.items; pk.classList.toggle("hot", p.turbo > 0); fill.style.transform = `scaleX(${p.gauge / FILL})`; fill.classList.toggle("full", p.gauge >= FILL); alt.style.transform = `translateY(${cl(p.s / L.len, 0, 1) * 100}%)`; }
+if (MPH) $("#unit").textContent = "mph"; let hud = 0; const spd = $("#spd"), got = $("#got"), alt = $("#alt i"), fill = $("#fill i"), pts = $("#pts"), flow = $("#flow"); flow.innerHTML = "<i></i>".repeat(FLOW);
+function praise(e) { const b = $("#trick"); b.textContent = "+" + num(e.n); b.classList.toggle("big", e.n >= 400); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); }
+function ui() { if (++hud % 4) return; spd.textContent = Math.round(p.v * (MPH ? 1.305 : 2.1)); got.textContent = p.got; pts.textContent = num(p.score); flow.dataset.n = p.flow; const pk = $("#pocket"); if (pk.dataset.n != p.items) pk.dataset.n = p.items; pk.classList.toggle("hot", p.turbo > 0); fill.style.transform = `scaleX(${p.gauge / FILL})`; fill.classList.toggle("full", p.gauge >= FILL); alt.style.transform = `translateY(${cl(p.s / L.len, 0, 1) * 100}%)`; }
 
 // 줄여도 빨라지지 않으면 화면 주사율이나 창 상태 탓이므로 되돌리고 더 건드리지 않는다
 let avg = 1 / 60, held = 0, before = 0, settled = false;

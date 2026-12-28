@@ -57,6 +57,8 @@ export function buildAudio(on) {
       if (e.e === "roll") { tone("triangle", 196, t, .002, .5, .32, 92); tone("sine", 118, t, .002, .5, .3, 48); for (let i = 1; i < 4; i++) tone("triangle", 170 - i * 14, t + i * .15, .002, .16 / i, .16, 90); hiss(t, .22, .14, 1300, .8, 500); }   // 빈 통이 텅 하고 굴러간다
       if (e.e === "bounce") { tone("sine", 130, t, .004, .55, .42, 520); tone("triangle", 262, t + .03, .004, .14, .35, 780); }   // 고무처럼 통
       if (e.e === "slip") { hiss(t, .26, .55, 2400, 1.2, 700); tone("sine", 900, t, .02, .07, .6, 260); }
+      if (e.e === "trick") { const n = Math.min(10, e.flow + 1); glass(hz(S[n] + 12), t, .05, .5); glass(hz(S[Math.min(10, n + 2)] + 12), t + .07, .04, .6); }   // 흐름이 이어질수록 음이 오른다
+      if (e.e === "line") [0, 2, 4, 7, 9].forEach((i, k) => glass(hz(S[i] + 12), t + k * .06, .07, .9));
       if (e.e === "grind") { tone("square", 640, t, .002, .05, .22, 520); tone("triangle", 1280, t, .002, .10, .30, 1180); hiss(t, .22, .2, 4200, 1.6, 2600); }
       if (e.e === "crash") { tone("sine", 150, t, .002, .7, .5, 32); hiss(t, .45, .4, 900, .5); } if (e.e === "land") { tone("sine", 95, t, .002, .25 + e.k * .35, .2, 40); hiss(t, .10 + e.k * .1, .14, 1500); } if (e.e === "jump" || e.e === "launch") hiss(t, .14, .18, 1200, 1, 2600); if (e.e === "near" || e.e === "over") hiss(t, .12, .22, 2600, 2, 600); if (e.e === "scrape" && Math.random() < .3) hiss(t, .10, .07, 4200, 2); },
   };

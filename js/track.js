@@ -46,6 +46,7 @@ float slopeY(float s){if(uTurn>2.5)return 0.;return ${g(Y, 1)}-${DROP};}`;
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+export const FLY = 125;   // 점프대를 떠나 다시 번개를 먹을 만큼 내려올 때까지(m)
 export const LANES = [-4.8, -1.6, 1.6, 4.8];
 export const KIND = { barrier: { w: 2.6, h: .8 }, drum: { w: 1.7, h: 1.7 }, bump: { w: 2.6, h: .8 },
   // 점프대 셋: k 높이의 배, up 속도가 솟는 힘으로 바뀌는 비율과 그 끝값. 보통 / 가파른 것(높이) / 낮고 넓은 것(멀리, 빨라진다)
@@ -74,11 +75,13 @@ export function layout(seed, acts = 9) {
   path.push({ s: LENGTH + 200, u: 0 });
   things.sort((a, b) => a.s - b.s); orbs.sort((a, b) => a.s - b.s);
   // 번개: 빛알 길에서 먼 칸에 둔다. 빛을 따라갈지 번개를 집을지 고르게 한다
-  const items = [], r2 = rng(seed + 99); let from = 60;
+  // 점프대에서 날아가는 동안(FLY)에는 먹을 수 없으므로 그 뒤에 두지 않고, 점프대 앞의 빈 줄로 당긴다
+  const items = [], r2 = rng(seed + 99); let from = 60, last = 0;
+  const spot = (i) => { const a = path[i - 1], b = path[i], m = (a.s + b.s) / 2, u = (a.u + b.u) / 2; if (b.s - a.s < 34 || m < last + 60 || things.some((o) => o.kind === "ramp" && o.s < m && o.s > m - FLY)) return null; const far = LANES.filter((l) => Math.abs(l - u) > 2.5 && !things.some((o) => Math.abs(o.s - m) < 12 && Math.abs(o.u - l) < 2.6)); if (things.some((o) => o.kind === "ramp" && o.s === b.s)) far.sort((x, y) => Math.abs(x - b.u) - Math.abs(y - b.u)).splice(1);   // 먹고 나서 점프대도 탈 수 있게
+    return far.length ? { m, far } : null; };
   for (let i = 1; i < path.length - 1; i++) {
-    const a = path[i - 1], b = path[i], m = (a.s + b.s) / 2, u = (a.u + b.u) / 2; if (b.s - a.s < 34 || m < from) continue;
-    const far = LANES.filter((l) => Math.abs(l - u) > 2.5 && !things.some((o) => Math.abs(o.s - m) < 12 && Math.abs(o.u - l) < 2.6)); if (!far.length) continue;
-    items.push({ s: m, u: far[Math.floor(r2() * far.length)], h: .9 }); from = m + 170 + r2() * 120;
+    if ((path[i - 1].s + path[i].s) / 2 < from) continue; let q = null; for (let j = i; j > Math.max(0, i - 4) && !q; j--) q = spot(j); if (!q) continue;
+    items.push({ s: q.m, u: q.far[Math.floor(r2() * q.far.length)], h: .9 }); last = q.m; from = q.m + 170 + r2() * 120;
   }
   return { things, orbs, items, path, len: LENGTH };
 }
@@ -86,7 +89,7 @@ export function layout(seed, acts = 9) {
 /** 스테이지마다 다른 달릴 거리를 길에 얹는다. 배치의 뼈대(지나갈 칸)는 그대로다.
  *  mix: ramps 나올 점프대들, bump 막대가 튕기는 굴림대로 바뀌는 비율, rail 난간, pad 가속 발판, slick 미끄러운 물 */
 export function tricks(L, seed, mix, calmAt) {
-  const r = rng(seed + 777), P = L.path.slice(); L.rails = []; L.spots = [];
+  const r = rng(seed + 777), P = L.rows = L.path.slice(); L.rails = []; L.spots = [];
   for (const o of L.things) {
     if (o.kind === "barrier" && r() < mix.bump) o.kind = "bump";
     if (o.kind !== "ramp") continue; o.kind = mix.ramps[Math.floor(r() * mix.ramps.length)]; if (o.kind === "ramp") continue;
@@ -106,4 +109,29 @@ export function tricks(L, seed, mix, calmAt) {
     if (z < mix.slick) { const f = LANES.filter((l) => Math.abs(l - (a.u + b.u) / 2) > 2.9 && free(m - 9, m + 9, l, 1.9)); if (f.length) L.spots.push({ s: m, u: f[Math.floor(z / mix.slick * f.length)], kind: "slick" }); }
   }
   L.path.sort((a, b) => a.s - b.s); L.orbs.sort((a, b) => a.s - b.s);
+}
+
+/** 잘 타는 사람의 길. 쉬운 빛알 길과 늘 다른 칸으로 세 줄 넘게 이어지고, 막대는 뛰어넘게 한다. 다섯에 넷은 먹어야 큰 상이 있다.
+ *  mix.gold 나오는 비율, mix.over 막대 위로 지나갈 비율, mix.wavy 쉬운 길의 빛알이 물결치거나 뛰어오르는 비율 */
+export function lines(L, seed, mix, sharp) {
+  const r = rng(seed + 1555), P = L.rows, near = (s, u, w, d) => L.things.find((o) => Math.abs(o.s - s) < d && Math.abs(o.u - u) < KIND[o.kind].w / 2 + w), LOW = 15; L.lines = [];
+  // 쉬운 길: 곧은 줄만 이어지지 않게 물결과 뜀을 섞는다
+  for (let i = 1; i < P.length - 2; i++) {
+    const a = P[i], b = P[i + 1], x = r(), y = r(), own = L.orbs.filter((q) => q.s > a.s && q.s < b.s); if (x > mix.wavy || b.s - a.s > 75 || own.length < 5 || own.some((q) => q.h !== .7) || [...L.spots, ...L.items].some((o) => o.s > a.s && o.s < b.s)) continue;
+    const s0 = own[0].s, w = own[own.length - 1].s - s0; for (const q of own) { const t = (q.s - s0) / w; if (y < .6) q.u = Math.max(1 - HALF, Math.min(HALF - 1, q.u + (y < .3 ? 1.9 : -1.9) * sin(t * TAU))); else q.h = .7 + 1.5 * Math.max(0, 1 - ((t - .5) * w / 13) ** 2); }
+  }
+  for (let i = 2; i < P.length - 3; i++) {
+    if (P[i].s < L.from + 130 || r() > mix.gold) continue;
+    const pts = [], fits = (a, b) => { const s0 = a.s + (a.over ? LOW : 3), s1 = b.s - (b.over ? LOW + 1 : 3), du = Math.abs(a.u - b.u); return du < .1 || s1 - s0 > (sharp(a.s) || sharp(b.s) ? 8.5 : 5.2) * du; };
+    for (let j = i; j < Math.min(i + 4, P.length - 2); j++) {
+      const q = P[j], was = pts[pts.length - 1]; if (was && q.s - was.s > 75) break;
+      const can = LANES.filter((l) => Math.abs(l - q.u) > 2).map((u) => { const o = near(q.s, u, .5, 5); return { s: o ? o.s : q.s, u, over: !!o, bad: o && KIND[o.kind].h !== .8 }; }).filter((c) => !c.bad && (!c.over || !sharp(c.s)) && (!was || fits(was, c)));
+      if (!can.length) break; const hop = can.filter((c) => c.over), move = can.filter((c) => !c.over && (!was || c.u !== was.u)), of = hop.length && r() < mix.over ? hop : move.length ? move : can; pts.push(of[Math.floor(r() * of.length)]);
+    }
+    if (pts.length < 3) continue;
+    const orbs = []; for (let j = 0; j < pts.length - 1; j++) { const a = pts[j], b = pts[j + 1], s0 = a.s + (a.over ? LOW : 3), s1 = b.s - (b.over ? LOW + 1 : 3), n = Math.round((b.s - a.s) / 6.5); for (let k = j ? 1 : 0; k <= n; k++) { const s = a.s + (b.s - a.s) * k / n, t = Math.max(0, Math.min(1, (s - s0) / (s1 - s0))), up = Math.max(0, ...[a, b].map((c) => (c.over ? 1 - ((s - c.s) / LOW) ** 2 : 0))); orbs.push({ s, u: a.u + (b.u - a.u) * t * t * (3 - 2 * t), h: .7 + 1.7 * up }); } }
+    if (orbs.some((q) => (q.h < 1.6 && near(q.s, q.u, .5, 3)) || L.rails.some((o) => q.s > o.s - 3 && q.s < o.s + o.len && Math.abs(q.u - o.u) < 1.5) || L.spots.some((o) => o.kind === "slick" && Math.abs(q.s - o.s) < 4 && Math.abs(q.u - o.u) < 2))) continue;
+    const line = { got: 0, n: orbs.length, need: Math.ceil(orbs.length * .8), pts, s: orbs[0].s, end: orbs[orbs.length - 1].s }; for (const q of orbs) q.line = line; L.lines.push(line); L.orbs.push(...orbs); i += pts.length;
+  }
+  L.orbs.sort((a, b) => a.s - b.s);
 }

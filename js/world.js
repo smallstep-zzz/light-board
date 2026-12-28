@@ -228,7 +228,7 @@ export function buildWorld(props) {
   }
   // 빛알
   const quad = new T.PlaneGeometry(1, 1), ig = (n) => { const g = new T.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute("position", quad.attributes.position); g.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage)); g.instanceCount = 0; return g; };
-  const orbG = ig(160), orbs = new T.Mesh(orbG, mat(BILL_VS, lightGLSL + `varying vec2 q;varying float vS,vD;void main(){setW(vS);float r=length(q);if(r>1.)discard;float k=.5+.5*sin(uT*5.-vS*.4);vec3 c=vec3(1.)*smoothstep(.20,.08,r)*2.2+mix(P(3),P(2),.35)*(smoothstep(.05,.0,abs(r-.36-.05*k))*1.8+.55*exp(-r*5.)*(1.-r));gl_FragColor=vec4(c*smoothstep(260.,120.,vD),1.);}`, add)); orbs.frustumCulled = false; scene.add(orbs); api.orbs = orbs;
+  const orbG = ig(200), orbs = new T.Mesh(orbG, mat(BILL_VS.replace("void main(){", "varying float vG;void main(){vG=step(1.9,i.w);"), lightGLSL + `varying float vG;varying vec2 q;varying float vS,vD;void main(){setW(vS);float r=mix(length(q),(abs(q.x)+abs(q.y))*.86,vG);if(r>1.)discard;float k=.5+.5*sin(uT*5.-vS*.4);vec3 c=vec3(1.)*smoothstep(.20,.08,r)*2.2+mix(mix(P(3),P(2),.35),vec3(1.5,.92,.16),vG)*(smoothstep(.05,.0,abs(r-.36-.05*k))*1.8+.55*exp(-r*5.)*(1.-r));gl_FragColor=vec4(c*smoothstep(260.,120.,vD),1.);}`, add)); orbs.frustumCulled = false; scene.add(orbs); api.orbs = orbs;
   const itG = ig(12), itM = new T.Mesh(itG, mat(BILL_VS, lightGLSL + `varying vec2 q;varying float vS,vD;void main(){float r=length(q);if(r>1.)discard;float a=atan(q.y,q.x),k=.5+.5*sin(uT*7.);vec3 c=vec3(1.,.78,.18)*(smoothstep(.045,.0,abs(r-.62-.05*k))*1.9*step(.18,fract(a*.9549+uT*.8))+.5*exp(-r*3.2)*(1.-r)+pow(max(0.,cos(a*4.+uT)),30.)*exp(-r*4.)*1.2);gl_FragColor=vec4(c*smoothstep(340.,170.,vD),1.);}`, add)); itM.frustumCulled = false; scene.add(itM);
   // 공기 속 빛줄기: 속도만큼 길어진다
   const LN = 220, lg = new T.InstancedBufferGeometry(); lg.index = quad.index; lg.setAttribute("position", quad.attributes.position); const lr = rng(5); lg.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(LN * 4).map(() => lr()), 4)); lg.instanceCount = LN;
@@ -286,7 +286,7 @@ export function buildWorld(props) {
     api.extra(p, L, dt, saltOn);
     for (const k of solid) kinds[k].instanceMatrix.needsUpdate = true;
     let n = 0; const ar = orbG.attributes.i.array;
-    for (let i = p.oi; i < L.orbs.length && n < 160 && L.orbs[i].s < p.s + 260; i++) { const o = L.orbs[i]; if (o.taken) continue; const q = at(o.s, o.u, o.h); ar[n * 4] = q[0]; ar[n * 4 + 1] = q[1]; ar[n * 4 + 2] = q[2]; ar[n * 4 + 3] = 1.7; n++; }
+    for (let i = p.oi; i < L.orbs.length && n < 200 && L.orbs[i].s < p.s + 260; i++) { const o = L.orbs[i]; if (o.taken) continue; const q = at(o.s, o.u, o.h); ar[n * 4] = q[0]; ar[n * 4 + 1] = q[1]; ar[n * 4 + 2] = q[2]; ar[n * 4 + 3] = o.line ? 2.1 : 1.7; n++; }
     orbG.instanceCount = n; orbG.attributes.i.needsUpdate = true;
     n = 0; kinds.item.count = 0; const ia = itG.attributes.i.array; for (let i = p.ii; i < L.items.length && n < 12 && L.items[i].s < p.s + 340; i++) { const o = L.items[i]; if (o.taken) continue; const h = o.h + .35 + Math.sin(U.uT.value * 3 + i) * .12, q = at(o.s, o.u, h); put("item", o.s, o.u, h, U.uT.value * 2.6, 1.25); ia.set([...q, 3.4], n++ * 4); } itG.instanceCount = n; itG.attributes.i.needsUpdate = kinds.item.instanceMatrix.needsUpdate = true;
     camera.matrixWorld.extractBasis(U.uX.value, U.uY.value, V);

@@ -1,9 +1,9 @@
 // 한 판을 게임과 서버가 똑같이 돌리는 곳. 게임은 조작 기록만 보내고, 서버는 replay로 시간을 직접 잰다.
 // 이 파일이나 track.js, play.js, acts.js의 바람을 고치면 RULES를 올리고 서버도 다시 올린다.
-import { actAt, bend, bendy, edge, layout, sin, stretch, tricks, ACT } from "./track.js";
+import { actAt, bend, bendy, edge, layout, lines, sin, stretch, tricks, ACT } from "./track.js";
 import { start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 2;
+export const RULES = 3;
 const FRAME = 4, MAXT = 600;
 
 export function course(seed, stage) {
@@ -16,6 +16,7 @@ export function course(seed, stage) {
   if (few) L.things = L.things.filter((o) => { const n = few[actAt(o.s)], i = L.path.findIndex((q) => Math.abs(q.s - o.s) < 4); return !n || o.kind === "ramp" || (i % n === 0 && !seen.has(i) && !!seen.add(i)); });
   const sharp = (s) => !!L.pull && Math.abs(bend(s)) / stretch(s) ** 3 >= .006, door = (s) => { const l = s - edge(actAt(s)); return l < 30 || l > ACT - 25; };
   tricks(L, seed, STAGES[stage].mix, (s) => s > L.len - 80 || sharp(s) || sharp(s + 25) || sharp(s + 50) || door(s) || !!clear?.some((c) => Math.abs(s - c) < 30));
+  lines(L, seed, STAGES[stage].mix, sharp);
   L.wind = (s, t) => { const i = Math.min(acts.length - 1, actAt(s)), l = s - edge(i); return (acts[i].wind || 0) * Math.min(1, l / 60, Math.max(0, ACT - l) / 50) * (sin(t * .75) * .75 + sin(t * 1.9) * .25); };
   return L;
 }
