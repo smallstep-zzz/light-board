@@ -4,12 +4,14 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => 
 /** 작은 x에서만 쓴다(|x| < 1). 왜 직접 구하는지는 track.js의 sin */
 function exp(x) { let r = 1; for (let n = 10; n > 0; n--) r = 1 + r * x / n; return r; }
 const GRAV = 20;
-export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [], rail: null, railT: 0, slip: 0, flow: 0, flowT: 0, score: 0, gold: 0, pop: 0, lip: false });
+export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false, airT: 0, steer: 0, slide: 0, charge: 0, boost: 0, burst: 0, light: 0, got: 0, near: 0, hits: 0, hurt: 0, spin: 0, warn: 0, items: 1, gauge: 0, turbo: 0, rush: 0, rushV: 0, wind: 0, t: 0, onRamp: false, done: false, ti: 0, oi: 0, ii: 0, ev: [], rail: null, railT: 0, slip: 0, flow: 0, flowT: 0, score: 0, gold: 0, pop: 0, lip: false, spun: 0, drifts: 0, points: 0 });
 const rampH = (x, k = 1) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15 * k; }, RAIL = .55;
 
 export const FLOW = 8, POCKET = 3, TURBO = 2.6, FILL = 50, TWIRL = 5;   // FILL: 번개 하나가 되는 빛의 수, TWIRL: 공중 한 바퀴가 채우는 빛
-/** 멋지게 해낸 일: 흐름이 한 칸 오르고, 흐름만큼 빨라지고 점수가 불어난다. 쉬면 한 칸씩 식고, 부딪히면 끊긴다 */
-function trick(p, pts) { p.flow = Math.min(FLOW, p.flow + 1); p.flowT = 5; const n = Math.round(pts * (1 + (p.flow - 1) * .25) / 10) * 10; p.score += n; p.ev.push({ e: "trick", n, flow: p.flow }); }
+/** 굽은 길이 바깥으로 미는 빠르기. 가만히 있으면 길가까지 밀리고, 기울이는 힘(8.5 + v/10)보다는 약하다 */
+export const drift = (p) => clamp(-bend(p.s) / (stretch(p.s) * stretch(p.s) * stretch(p.s)) * p.v * p.v * .4, -9, 9);
+/** 멋지게 해낸 일: 흐름이 한 칸 오르고, 흐름만큼 빨라지고 점수가 불어난다. 쉬면 한 칸씩 식고, 부딪히면 끊긴다. 미끄러지기만 되풀이하면 점수가 준다 */
+function trick(p, pts, drift) { if (p.done) return; p.drifts = drift ? p.drifts + 1 : 0; if (drift) pts /= p.drifts; p.flow = Math.min(FLOW, p.flow + 1); p.flowT = 5; const n = Math.round(pts * (1 + (p.flow - 1) * .25) / 10) * 10; p.score += n; p.ev.push({ e: "trick", n, flow: p.flow }); }
 /** input: { x: -1..1, brake, tuck, jump, item } */
 export function step(p, L, input, dt) {
   p.ev = []; p.t += dt;
@@ -20,7 +22,7 @@ export function step(p, L, input, dt) {
 
   // 미끄러지며 돌면 힘이 모이고, 놓으면 튀어 나간다
   if (sliding && Math.abs(p.steer) > .35) p.charge = Math.min(1, p.charge + dt * .85);
-  else if (!sliding && p.charge > 0) { if (p.charge > .3 && !p.air) { p.boost = Math.max(p.boost, .5 + p.charge * 1.3); p.ev.push({ e: "boost", k: p.charge }); if (p.charge > .6) trick(p, 100); } p.charge = 0; }
+  else if (!sliding && p.charge > 0) { if (p.charge > .3 && !p.air) { p.boost = Math.max(p.boost, .5 + p.charge * 1.3); p.ev.push({ e: "boost", k: p.charge }); if (p.charge > .6) trick(p, 100, true); } p.charge = 0; }
   p.boost = Math.max(0, p.boost - dt); p.burst = Math.max(0, p.burst - dt); p.hurt = Math.max(0, p.hurt - dt); p.pop = Math.max(0, p.pop - dt);
   if (p.flow && (p.flowT -= dt) <= 0) { p.flow--; p.flowT = 1.4; }
 
@@ -36,7 +38,7 @@ export function step(p, L, input, dt) {
   p.v = ease(p.v, want, p.v < want ? Math.max(p.boost > 0 ? 2.6 : .75, 4.5 * p.rush) : p.done ? .9 : sliding ? 1.0 : .6, dt); if (p.done && p.v < .5) p.v = 0;
 
   p.slip = Math.max(0, p.slip - dt); const grip = p.air ? 1.5 : p.slip > 0 ? .8 : 7;   // 물을 밟으면 잠깐 손이 듣지 않는다
-  const out = p.air ? 0 : clamp(-bend(p.s) / (wide * wide * wide) * p.v * p.v * .16, -(L.pull || 3), L.pull || 3);     // 굽은 길은 바깥으로 민다
+  const out = p.air ? 0 : drift(p);
   p.vu = ease(p.vu, p.steer * (8.5 + p.v * .1) * (sliding ? 1.18 : input.tuck && !p.air ? .78 : p.air && p.airT > .22 ? .4 : 1) * (p.done ? 0 : 1) + out * (p.done ? 0 : 1) + p.wind * (p.air ? 1.8 : 1), grip, dt);
   // 난간: 올라서면 그 위를 따라 미끄러진다. 뛰거나 한쪽으로 끝까지 기울이면 내려온다
   if (p.rail) {
@@ -77,10 +79,11 @@ export function step(p, L, input, dt) {
   }
   if (p.air) {
     if (input.jump && p.lip && p.airT < .13) { p.vh += 2.6; p.lip = false; trick(p, 150); }   // 점프대 끝에서 맞춰 뛰면 더 높이 난다
+    if (!p.airT) p.spun = 0;   // 회전은 한 번 뜬 동안만 센다
     p.airT += dt; p.vh -= GRAV * dt; p.h += p.vh * dt;
-    if (p.airT > .22) { const w = p.steer * 8.5 * dt; p.spin += w; p.gauge = Math.min(FILL, p.gauge + Math.abs(w) / (Math.PI * 2) * TWIRL); }                       // 공중에서 기울이면 돈다
+    if (p.airT > .22) { const w = p.steer * 8.5 * dt; p.spin += w; p.spun += w; p.gauge = Math.min(FILL, p.gauge + Math.abs(w) / (Math.PI * 2) * TWIRL); }                       // 공중에서 기울이면 돈다
     if (p.h <= ground && p.vh < 0) {
-      const x = Math.abs(p.spin) / (Math.PI * 2), turns = Math.round(x), clean = turns > 0 && Math.abs(x - turns) < .16; p.air = false; p.h = ground; p.light += turns * .12;
+      const x = Math.abs(p.spun) / (Math.PI * 2), turns = Math.round(x), clean = turns > 0 && Math.abs(x - turns) < .16; p.air = false; p.h = ground; p.light += turns * .12;
       p.ev.push({ e: "land", k: clamp(-p.vh / 11, 0, 1), turns, clean }); p.vh = 0;
       if (clean) { p.boost = Math.max(p.boost, .5 + .55 * Math.min(3, turns)); trick(p, 200 * turns * turns); }   // 앞을 보고 딱 내려서면 튀어 나간다
     }
@@ -97,13 +100,13 @@ export function step(p, L, input, dt) {
   for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9 / wide; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item", o }); } }
   if (p.gauge >= FILL && p.items < POCKET) { p.gauge = 0; p.items++; p.ev.push({ e: "item" }); }   // 주머니가 차 있으면 가득 찬 채 기다렸다가, 하나 쓰면 채워진다
   if (p.light >= 1) { p.light = 0; p.burst = 3.2; p.ev.push({ e: "burst" }); }
-  if (!p.done && p.s >= L.len) { p.done = true; p.end = p.t; p.ev.push({ e: "finish" }); }
+  if (!p.done && p.s >= L.len) { p.done = true; p.end = p.t; p.points = Math.round(p.score); p.ev.push({ e: "finish" }); }
 }
 
 /** 제목 화면에서 혼자 타는 손. 빛알 길을 따라간다. */
 export function pilot(p, L) {
   const ahead = p.s + p.v * .42; let i = L.path.findIndex((q) => q.s > ahead); i = Math.max(1, i);
   const a = L.path[i - 1], b = L.path[i], t = clamp((ahead - a.s) / (b.s - a.s), 0, 1), u = a.u + (b.u - a.u) * t * t * (3 - 2 * t);
-  const e = u - p.u - p.vu * .12, x = clamp(e * .7, -1, 1);
+  const e = u - p.u - p.vu * .12, x = clamp(e * .7 - drift(p) / (8.5 + p.v * .1), -1, 1);
   return { x, brake: Math.abs(e) > 1.1 && Math.abs(x) > .6 && !p.air, tuck: false, jump: false, item: p.items > 1 && p.turbo === 0 && Math.abs(e) < .8 };
 }

@@ -3,7 +3,7 @@
 import { actAt, bend, bendy, edge, layout, lines, sin, stretch, tricks, ACT } from "./track.js";
 import { start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 4;
+export const RULES = 5;
 const FRAME = 4, MAXT = 600;
 
 export function course(seed, stage) {
@@ -34,14 +34,14 @@ export function pack(log, i, dt) {
   const us = Math.round(dt * 1e6), b = [us >> 8, us & 255, Math.round(i.x * 127) + 127, (i.brake ? 1 : 0) | (i.tuck ? 2 : 0) | (i.jump ? 4 : 0) | (i.item ? 8 : 0)];
   log.push(...b); return read(...b)[0];
 }
-/** 조작 기록(Uint8Array) → 끝까지 내려온 시간(초). 이상한 기록이면 null */
+/** 조작 기록(Uint8Array) → { sec, score }: 끝까지 내려온 시간(초)과 점수. 이상한 기록이면 null */
 export function replay(seed, stage, log) {
   if (!STAGES[stage] || log.length % FRAME) return null;
   const L = course(seed, stage), p = begin(L);
   for (let i = 0; i < log.length; i += FRAME) {
     const [input, dt] = read(log[i], log[i + 1], log[i + 2], log[i + 3]);
     if (dt < .001 || dt > .05 || log[i + 2] > 254 || p.t > MAXT) return null;
-    advance(p, L, input, dt); if (p.done) return p.end;
+    advance(p, L, input, dt); if (p.done) return { sec: p.end, score: p.points };
   }
   return null;
 }

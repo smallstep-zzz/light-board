@@ -14,7 +14,7 @@ import { buildAudio } from "./audio.js?v=21";
 import { buildShow } from "./show.js";
 import { buildStorm } from "./storm.js";
 import { buildTricks } from "./tricks.js";
-import { down, move, pad, read, up } from "./touch.js?v=12";
+import { down, move, pad, press, read, roll, up, wheel } from "./touch.js?v=17";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; const bestKey = (k) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "");  // 첫 스테이지는 예전 기록을 그대로 잇는다
@@ -38,26 +38,48 @@ const caption = (i) => { const c = $("#cap"); c.innerHTML = `<b>${acts[i].name}<
 
 // 조작
 const K = new Set(), LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], DOWN = ["ArrowDown", "KeyS"], USE = ["ShiftLeft", "ShiftRight", "KeyE"], UP = ["ArrowUp", "KeyW"], any = (a) => a.some((k) => K.has(k)); let hop = false, zap = false, hand = pad(); const COARSE = matchMedia("(pointer: coarse)");
-const go = () => { if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); hand = pad(COARSE.matches ? p.u : null); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
-const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); hand.fingers.clear(); };
+const go = () => { if (control === "tilt" && COARSE.matches && !asked && mode !== "pause") { audio.start(); return void allow().then(go); } if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); hand = pad(COARSE.matches); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
+const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); hand.fingers.clear(); thumbs.clear(); };
+
+// 휴대폰 조작 고르기: drag 끌기, button 단추, tilt 돌리기
+let control = "drag", asked = false, tilt = null; const thumbs = new Map(), keys = $("#keys"), CONTROLS = ["drag", "button", "tilt"];   // thumbs: 단추판에 댄 손가락 → { key, x }, tilt: 지금 돌린 각(도), 읽지 못하면 null
+/** 기울기를 읽기 시작한다. 아이폰은 누른 순간에 허락을 물어야 한다 */
+async function allow() {
+  if (asked) return; asked = true; const D = window.DeviceOrientationEvent;
+  try { if (D?.requestPermission && (await D.requestPermission()) !== "granted") throw 0; addEventListener("deviceorientation", (e) => { if (e.beta !== null) tilt = roll(e.beta, e.gamma, screen.orientation?.angle ?? (window.orientation + 360) % 360); }); await new Promise((f) => setTimeout(f, 600)); } catch { /* 허락하지 않으면 끌기로 탄다 */ }
+  $("#notilt").hidden = tilt !== null; document.body.dataset.tilt = tilt === null ? "no" : "yes"; $("#rotate").textContent = say(tilt === null ? "notilt" : "rotate");
+}
+function steerBy(c) { control = CONTROLS.includes(c) ? c : "drag"; document.body.dataset.control = control; $(`#setup [value=${control}]`).checked = true; $("#notilt").hidden = true; thumbs.clear(); }
+steerBy((() => { try { return localStorage.getItem("light-board-control"); } catch { return null; } })());
+$("#setup").addEventListener("change", (e) => { steerBy(e.target.value); if (control === "tilt") { asked = asked && tilt !== null; allow(); } try { localStorage.setItem("light-board-control", control); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } });
+/** 왼쪽, 오른쪽 단추 사이는 떼지 않고 옮겨 갈 수 있다. 숙이기나 미끄러지기에서 시작한 손가락은 내려와 돌아도 그 단추를 놓지 않는다 */
+const thumb = (e) => { const q = thumbs.get(e.pointerId); if (!q) return; const a = $("#keys [data-k=left]").getBoundingClientRect(), b = $("#keys [data-k=right]").getBoundingClientRect(); q.x = control !== "button" || (q.key && e.clientY < a.top) ? 0 : e.clientX < (a.right + b.left) / 2 ? -1 : 1; lit(); };
+const lit = () => { const q = [...thumbs.values()]; for (const b of keys.children) b.classList.toggle("on", q.some((f) => f.key === b.dataset.k || f.x === { left: -1, right: 1 }[b.dataset.k])); };
+keys.addEventListener("pointerdown", (e) => { const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return; e.preventDefault(); keys.setPointerCapture?.(e.pointerId); hand.on = true; thumbs.set(e.pointerId, { key: ["tuck", "slide"].includes(k) ? k : "", x: 0 }); thumb(e); });
+keys.addEventListener("pointermove", thumb); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (thumbs.delete(e.pointerId)) lit(); }); keys.addEventListener("contextmenu", (e) => e.preventDefault());
 const knobs = ["#music", "#effects"].map($), dial = () => { knobs.forEach((b, i) => { b.checked = sound[i]; }); $("#mute").classList.toggle("shut", !sound[0] && !sound[1]); };
 const turn = (i, v) => { sound[i] = v; audio.turn(i, v); dial(); try { localStorage.setItem("light-board-sound", sound.map(Number).join("")); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } };
 const hush = () => { const v = !sound[0] && !sound[1]; turn(0, v); turn(1, v); }; dial(); knobs.forEach((b, i) => { b.onchange = () => turn(i, b.checked); });
-$("#sound").addEventListener("beforetoggle", (e) => { if (e.newState === "open") pause(true); });
-addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.target.closest?.("dialog")) return; if (e.code === "KeyM") return void hush(); if ($("#sound").matches(":popover-open")) return; if (["Escape", "KeyP"].includes(e.code)) { mode === "pause" ? pause(false) : pause(true); return; }
+for (const q of ["#sound", "#setup"]) $(q).addEventListener("beforetoggle", (e) => { if (e.newState === "open") pause(true); });
+addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.target.closest?.("dialog")) return; if (e.code === "KeyM") return void hush(); if (document.querySelector(":popover-open")) return; if (["Escape", "KeyP"].includes(e.code)) { mode === "pause" ? pause(false) : pause(true); return; }
   if (mode === "title" && ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7"].includes(e.code)) return void choose(+e.code[5] - 1);
   if (e.target.closest?.("button") && ["Space", "Enter"].includes(e.code)) return; if ([...LEFT, ...RIGHT, ...DOWN, ...UP, "Space"].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (mode !== "play") { if (["Space", "Enter"].includes(e.code) && !(mode === "end" && stroll < 1)) go(); return; } K.add(e.code); if (e.code === "Space") hop = true; if (USE.includes(e.code)) zap = true; });
 addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () => { K.clear(); pause(true); }); document.addEventListener("visibilitychange", () => document.hidden && pause(true));
 const choose = (k) => { pick(k); fresh(60); }; $("#stages").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.innerHTML = `<b>${q.name}</b><small></small>`; b.onclick = () => choose(k); return b; }));
-$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = $("#save").onclick = () => board.open(stage); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; };
+$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = $("#save").onclick = () => board.open(stage); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); fresh(60); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; }; $("#hop").onpointerdown = (e) => { e.preventDefault(); hop = hand.hop = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#stop").onclick = (e) => { e.currentTarget.blur(); pause(true); };
-const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight), p); }); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now(), p)); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
-function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.aim = null; if (hand.aim !== null) return { ...read(hand, p, performance.now()), item: z }; return { x: g - l, brake: any(DOWN), tuck: any(UP), jump: j, item: z }; }
+const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight)); }); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now())); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
+function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.on = false; if (hand.on) {
+    const h = read(hand, p, performance.now()), q = [...thumbs.values()], held = (k) => q.some((f) => f.key === k), x = cl(q.reduce((a, f) => a + f.x, 0), -1, 1), w = wheel(tilt ?? 0);
+    if (control === "button") return { ...press(x, held("slide") || h.brake, held("tuck"), p), jump: h.jump, item: z };
+    if (control === "tilt" && tilt !== null) return { ...press(w, held("slide") || h.brake, Math.abs(w) < .25, p), jump: h.jump, item: z };
+    return held("slide") ? { ...press(h.x, true, false, p), jump: h.jump, item: z } : { ...h, item: z };
+  } return { x: g - l, brake: any(DOWN), tuck: any(UP), jump: j, item: z }; }
 
 let finish = 0, run = null, log = null, sent = null;   // run: 서버가 준 표, log: 순위를 매길 조작 기록
 function results() {
-  const time = p.end, best = store.get(), top = best ? Math.min(best, time) : time, high = Math.max(store.high(), Math.round(p.score)); store.set(top); store.high(high); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
-  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got}</dd><dt>${say("gold")}</dt><dd>${p.gold} / ${L.lines.length}</dd><dt>${say("score")}</dt><dd>${num(p.score)}</dd><dt>${say("high")}</dt><dd>${num(high)}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
+  const time = p.end, best = store.get(), top = best ? Math.min(best, time) : time, high = Math.max(store.high(), p.points); store.set(top); store.high(high); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
+  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got}</dd><dt>${say("gold")}</dt><dd>${p.gold} / ${L.lines.length}</dd><dt>${say("score")}</dt><dd>${num(p.points)}</dd><dt>${say("high")}</dt><dd>${num(high)}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
   board.result(stage, sent);
 }
 
