@@ -2,6 +2,7 @@
 // stages: 스테이지마다 "이름|막|막…". {}에는 이름이나 숫자가 들어간다.
 export const WORDS = {
   ko: {
+    level: "난이도", easy: "쉬움", easyd: "동그란 빛을 모으며 편하게. 굽은 길을 저절로 따라갑니다", hard: "어려움", hardd: "다이아몬드를 좇아 크게 움직이기. 굽은 길에서 바깥으로 밀립니다", later: "다음 판부터 바뀝니다.",
     help: "설명", settings: "설정", control: "조작 방법", arrows: "◀ ▶", left: "왼쪽", right: "오른쪽", drags: "끌기", dragd: "오른손으로 끈 만큼 기울고, 왼손으로 번개와 점프", buttons: "단추", buttond: "키보드처럼 왼쪽, 오른쪽, 숙이기, 미끄러지기 단추", tilts: "돌리기", tiltd: "휴대폰을 가로로 들고 운전대처럼 돌리기. 세로로도 됩니다", rotate: "가로로 들면 더 편합니다", notilt: "기울기를 읽지 못해 끌기로 조작합니다. 동작 센서를 허용했는지 확인해 주세요.",
     bytime: "시간", score: "점수", high: "최고 점수", gold: "금빛 길", golden: "어렵지만 더 빨라진다",
     play: "시 작", ranks: "순위 보기", lean: "기울이기", down: "↓ 누른 채 ← →", drift: "미끄러지기, 놓으면 가속", space: "스페이스", jump: "뛰어넘기", tuck: "몸 낮춰 빠르게", zap: "번개 쓰기, 잠깐 광속", light: "빛 50개", charge: "번개 하나 채워짐",
@@ -12,6 +13,7 @@ export const WORDS = {
     offline: "순위 서버에 닿지 않습니다. 잠시 뒤에 다시 해 주세요.", missed: "이번 판은 순위 서버에 닿지 않아 순위를 매기지 못했습니다.", busy: "잠시 뒤에 다시 해 주세요.", stale: "게임이 새로 바뀌었습니다. 새로고침한 뒤 다시 타 주세요.", late: "이미 남겼거나, 남길 수 있는 시간이 지났습니다.", bad: "기록을 확인하지 못했습니다.", noname: "이름을 적어 주세요.", long: "이름은 15글자까지 적을 수 있습니다.",
   },
   en: {
+    level: "Level", easy: "Easy", easyd: "Collect round lights at your own pace. You follow the bends by yourself", hard: "Hard", hardd: "Chase diamonds with bigger moves. Bends push you outward", later: "This changes from your next ride.",
     help: "How to play", settings: "Settings", control: "Controls", arrows: "◀ ▶", left: "Left", right: "Right", drags: "Drag", dragd: "Lean as far as your right thumb drags; bolt and jump on the left", buttons: "Buttons", buttond: "Left, right, tuck and slide buttons, like a keyboard", tilts: "Steer", tiltd: "Hold your phone sideways and turn it like a wheel. Upright works too", rotate: "It is easier with your phone sideways", notilt: "Your phone's tilt could not be read, so dragging is used. Check that motion access is allowed.",
     bytime: "Time", score: "Score", high: "Top score", gold: "Golden line", golden: "Harder, but faster",
     play: "Drop in", ranks: "Leaderboard", lean: "Lean", down: "Hold ↓ and ← →", drift: "Slide, release to boost", space: "Space", jump: "Jump", tuck: "Tuck for speed", zap: "Use a bolt: a burst of light speed", light: "50 lights", charge: "Fill one bolt",
@@ -24,6 +26,7 @@ export const WORDS = {
     next: "Next: {}",
   },
   ja: {
+    level: "難易度", easy: "かんたん", easyd: "丸い光を集めながら気楽に。カーブには自動で沿います", hard: "むずかしい", hardd: "ダイヤを追って大きく動く。カーブでは外へ流されます", later: "次のプレイから変わります。",
     help: "遊び方", settings: "設定", control: "操作方法", arrows: "◀ ▶", left: "左", right: "右", drags: "ドラッグ", dragd: "右手で動かした分だけ傾き、左手で稲妻とジャンプ", buttons: "ボタン", buttond: "キーボードのように左、右、しゃがむ、スライドのボタン", tilts: "ハンドル", tiltd: "スマホを横に持ち、ハンドルのように回す。縦でも使えます", rotate: "横に持つと操作しやすくなります", notilt: "傾きを読み取れないため、ドラッグで操作します。モーションセンサーの許可を確認してください。",
     bytime: "タイム", score: "スコア", high: "最高スコア", gold: "金色の道", golden: "難しいけれど速くなる",
     play: "滑り出す", ranks: "ランキング", lean: "体を傾ける", down: "↓ を押しながら ← →", drift: "スライド、離すと加速", space: "スペース", jump: "ジャンプ", tuck: "低い姿勢で加速", zap: "稲妻を使う、一瞬だけ光速", light: "光を50個", charge: "稲妻が1つたまる",
@@ -36,6 +39,7 @@ export const WORDS = {
     next: "次は「{}」",
   },
   "zh-Hans": {
+    level: "难度", easy: "简单", easyd: "轻松收集圆形的光，弯道会自动跟随", hard: "困难", hardd: "大幅移动追逐钻石，弯道会把你向外推", later: "从下一局开始生效。",
     help: "玩法说明", settings: "设置", control: "操作方式", arrows: "◀ ▶", left: "左", right: "右", drags: "拖动", dragd: "右手拖多远就倾多少，左手用闪电和跳跃", buttons: "按钮", buttond: "像键盘一样的左、右、下蹲和滑行按钮", tilts: "转动", tiltd: "横握手机，像方向盘一样转动。竖握也可以", rotate: "横握手机会更顺手", notilt: "无法读取倾斜，改用拖动操作。请确认已允许使用动作传感器。",
     bytime: "时间", score: "得分", high: "最高得分", gold: "金色路线", golden: "更难，但更快",
     play: "出发", ranks: "排行榜", lean: "倾斜身体", down: "按住 ↓ 再按 ← →", drift: "侧滑，松开后加速", space: "空格", jump: "跳跃", tuck: "压低身体加速", zap: "使用闪电，瞬间光速", light: "50 个光点", charge: "充满一道闪电",
@@ -48,6 +52,7 @@ export const WORDS = {
     next: "下一关：{}",
   },
   "zh-Hant": {
+    level: "難度", easy: "簡單", easyd: "輕鬆收集圓形的光，彎道會自動跟隨", hard: "困難", hardd: "大幅移動追逐鑽石，彎道會把你向外推", later: "從下一局開始生效。",
     help: "玩法說明", settings: "設定", control: "操作方式", arrows: "◀ ▶", left: "左", right: "右", drags: "拖動", dragd: "右手拖多遠就傾多少，左手用閃電和跳躍", buttons: "按鈕", buttond: "像鍵盤一樣的左、右、下蹲和滑行按鈕", tilts: "轉動", tiltd: "橫握手機，像方向盤一樣轉動。直握也可以", rotate: "橫握手機會更順手", notilt: "無法讀取傾斜，改用拖動操作。請確認已允許使用動作感應器。",
     bytime: "時間", score: "得分", high: "最高得分", gold: "金色路線", golden: "更難，但更快",
     play: "出發", ranks: "排行榜", lean: "傾斜身體", down: "按住 ↓ 再按 ← →", drift: "側滑，放開後加速", space: "空白鍵", jump: "跳躍", tuck: "壓低身體加速", zap: "使用閃電，瞬間光速", light: "50 個光點", charge: "充滿一道閃電",
@@ -60,6 +65,7 @@ export const WORDS = {
     next: "下一關：{}",
   },
   de: {
+    level: "Schwierigkeit", easy: "Leicht", easyd: "Sammle in Ruhe runde Lichter. Den Kurven folgst du von selbst", hard: "Schwer", hardd: "Jage Diamanten mit weiten Bögen. Kurven drücken dich nach außen", later: "Gilt ab der nächsten Fahrt.",
     help: "Anleitung", settings: "Einstellungen", control: "Steuerung", arrows: "◀ ▶", left: "Links", right: "Rechts", drags: "Ziehen", dragd: "Rechts ziehen und neigen, links Blitz und Sprung", buttons: "Tasten", buttond: "Tasten für links, rechts, Ducken und Sliden wie auf der Tastatur", tilts: "Lenken", tiltd: "Handy quer halten und wie ein Lenkrad drehen. Hochkant geht auch", rotate: "Quer gehalten geht es leichter", notilt: "Die Neigung ist nicht lesbar, daher wird gezogen. Bitte den Zugriff auf Bewegungssensoren prüfen.",
     bytime: "Zeit", score: "Punkte", high: "Höchste Punktzahl", gold: "Goldene Linie", golden: "Schwerer, aber schneller",
     play: "Losfahren", ranks: "Rangliste", lean: "Lehnen", down: "↓ halten und ← →", drift: "Sliden, loslassen für Schub", space: "Leertaste", jump: "Springen", tuck: "Ducken für mehr Tempo", zap: "Blitz: kurz Lichttempo", light: "50 Lichter", charge: "Füllen einen Blitz",
@@ -72,6 +78,7 @@ export const WORDS = {
     next: "Weiter: {}",
   },
   fr: {
+    level: "Niveau", easy: "Facile", easyd: "Ramasse des lumières rondes à ton rythme. Tu suis les virages tout seul", hard: "Difficile", hardd: "Poursuis les diamants avec de grands écarts. Les virages te poussent vers l'extérieur", later: "Le changement prendra effet à la prochaine descente.",
     help: "Aide", settings: "Réglages", control: "Commandes", arrows: "◀ ▶", left: "Gauche", right: "Droite", drags: "Glisser", dragd: "Penchez du pouce droit ; éclair et saut à gauche", buttons: "Boutons", buttond: "Boutons gauche, droite, position basse et dérapage, comme au clavier", tilts: "Volant", tiltd: "Tenez le téléphone à l'horizontale et tournez-le comme un volant. À la verticale aussi", rotate: "C'est plus facile à l'horizontale", notilt: "Inclinaison illisible : on passe au glissement. Vérifiez l'accès aux capteurs de mouvement.",
     bytime: "Temps", score: "Score", high: "Meilleur score", gold: "Ligne dorée", golden: "Plus dure, mais plus rapide",
     play: "S'élancer", ranks: "Classement", lean: "Se pencher", down: "Maintenir ↓ et ← →", drift: "Glisser, relâcher pour accélérer", space: "Espace", jump: "Sauter", tuck: "Se baisser pour accélérer", zap: "Éclair : vitesse lumière", light: "50 lumières", charge: "Remplissent un éclair",
@@ -84,6 +91,7 @@ export const WORDS = {
     next: "Suite : {}",
   },
   es: {
+    level: "Nivel", easy: "Fácil", easyd: "Recoge luces redondas con calma. Sigues las curvas sin esfuerzo", hard: "Difícil", hardd: "Persigue diamantes con movimientos amplios. Las curvas te empujan hacia fuera", later: "Cambiará en la próxima bajada.",
     help: "Cómo se juega", settings: "Ajustes", control: "Controles", arrows: "◀ ▶", left: "Izquierda", right: "Derecha", drags: "Arrastrar", dragd: "Inclina con el pulgar derecho; rayo y salto a la izquierda", buttons: "Botones", buttond: "Botones de izquierda, derecha, agacharse y derrape, como en el teclado", tilts: "Volante", tiltd: "Sujeta el móvil en horizontal y gíralo como un volante. En vertical también funciona", rotate: "Es más fácil en horizontal", notilt: "No se puede leer la inclinación, así que se usa el arrastre. Comprueba el permiso de movimiento.",
     bytime: "Tiempo", score: "Puntos", high: "Mejor puntuación", gold: "Línea dorada", golden: "Más difícil, pero más rápida",
     play: "Empezar", ranks: "Clasificación", lean: "Inclinarse", down: "Mantén ↓ y ← →", drift: "Derrapa y suelta para acelerar", space: "Espacio", jump: "Saltar", tuck: "Agáchate y ve más rápido", zap: "Rayo: un instante a la velocidad de la luz", light: "50 luces", charge: "Cargan un rayo",
@@ -96,6 +104,7 @@ export const WORDS = {
     next: "Siguiente: {}",
   },
   pt: {
+    level: "Nível", easy: "Fácil", easyd: "Junte luzes redondas com calma. Você acompanha as curvas sozinho", hard: "Difícil", hardd: "Persiga diamantes com movimentos amplos. As curvas empurram você para fora", later: "Muda a partir da próxima descida.",
     help: "Como jogar", settings: "Configurações", control: "Controles", arrows: "◀ ▶", left: "Esquerda", right: "Direita", drags: "Arrastar", dragd: "Incline com o polegar direito; raio e salto à esquerda", buttons: "Botões", buttond: "Botões de esquerda, direita, agachar e derrapar, como no teclado", tilts: "Volante", tiltd: "Segure o celular na horizontal e gire como um volante. Na vertical também funciona", rotate: "Na horizontal fica mais fácil", notilt: "Não foi possível ler a inclinação, então vale o arraste. Verifique a permissão de movimento.",
     bytime: "Tempo", score: "Pontos", high: "Maior pontuação", gold: "Linha dourada", golden: "Mais difícil, porém mais rápida",
     play: "Descer", ranks: "Ranking", lean: "Inclinar", down: "Segure ↓ e ← →", drift: "Deslize e solte para acelerar", space: "Espaço", jump: "Pular", tuck: "Agache para ir mais rápido", zap: "Raio: um instante na velocidade da luz", light: "50 luzes", charge: "Carregam um raio",
@@ -108,6 +117,7 @@ export const WORDS = {
     next: "Próxima: {}",
   },
   it: {
+    level: "Livello", easy: "Facile", easyd: "Raccogli luci rotonde con calma. Segui le curve da solo", hard: "Difficile", hardd: "Insegui i diamanti con movimenti ampi. Le curve ti spingono verso l'esterno", later: "Cambia dalla prossima discesa.",
     help: "Come si gioca", settings: "Impostazioni", control: "Comandi", arrows: "◀ ▶", left: "Sinistra", right: "Destra", drags: "Trascina", dragd: "Inclina con il pollice destro; fulmine e salto a sinistra", buttons: "Pulsanti", buttond: "Pulsanti sinistra, destra, abbassati e derapata, come sulla tastiera", tilts: "Volante", tiltd: "Tieni il telefono in orizzontale e giralo come un volante. Funziona anche in verticale", rotate: "In orizzontale è più facile", notilt: "Inclinazione non leggibile: si usa il trascinamento. Controlla il permesso per i sensori di movimento.",
     bytime: "Tempo", score: "Punti", high: "Punteggio migliore", gold: "Linea dorata", golden: "Più difficile, ma più veloce",
     play: "Parti", ranks: "Classifica", lean: "Inclinati", down: "Tieni ↓ e premi ← →", drift: "Scivola, lascia per accelerare", space: "Spazio", jump: "Salta", tuck: "Abbassati per andare più veloce", zap: "Fulmine: un attimo a velocità luce", light: "50 luci", charge: "Caricano un fulmine",

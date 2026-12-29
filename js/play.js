@@ -1,5 +1,5 @@
 // 주행 규칙. 화면을 모른다. step()이 한 순간을 나아가고, 일어난 일은 p.ev에 담긴다.
-import { HALF, KIND, bend, grade, slopeX, slopeY, stretch } from "./track.js";
+import { HALF, KIND, along, bend, grade, slopeX, slopeY, stretch } from "./track.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
 /** 작은 x에서만 쓴다(|x| < 1). 왜 직접 구하는지는 track.js의 sin */
 function exp(x) { let r = 1; for (let n = 10; n > 0; n--) r = 1 + r * x / n; return r; }
@@ -8,8 +8,8 @@ export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false,
 const rampH = (x, k = 1) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15 * k; }, RAIL = .55;
 
 export const FLOW = 8, POCKET = 3, TURBO = 2.6, FILL = 50, TWIRL = 5;   // FILL: 번개 하나가 되는 빛의 수, TWIRL: 공중 한 바퀴가 채우는 빛
-/** 굽은 길이 바깥으로 미는 빠르기. 가만히 있으면 길가까지 밀리고, 기울이는 힘(8.5 + v/10)보다는 약하다 */
-export const drift = (p) => clamp(-bend(p.s) / (stretch(p.s) * stretch(p.s) * stretch(p.s)) * p.v * p.v * .4, -9, 9);
+/** 굽은 길이 바깥으로 미는 빠르기. 쉬움(p.follow)에서는 길을 저절로 따라가므로 없다. 가만히 있으면 길가까지 밀리고, 기울이는 힘(8.5 + v/10)보다는 약하다 */
+export const drift = (p) => p.follow ? 0 : clamp(-bend(p.s) / (stretch(p.s) * stretch(p.s) * stretch(p.s)) * p.v * p.v * .4, -9, 9);
 /** 멋지게 해낸 일: 흐름이 한 칸 오르고, 흐름만큼 빨라지고 점수가 불어난다. 쉬면 한 칸씩 식고, 부딪히면 끊긴다. 미끄러지기만 되풀이하면 점수가 준다 */
 function trick(p, pts, drift) { if (p.done) return; p.drifts = drift ? p.drifts + 1 : 0; if (drift) pts /= p.drifts; p.flow = Math.min(FLOW, p.flow + 1); p.flowT = 5; const n = Math.round(pts * (1 + (p.flow - 1) * .25) / 10) * 10; p.score += n; p.ev.push({ e: "trick", n, flow: p.flow }); }
 /** input: { x: -1..1, brake, tuck, jump, item } */
@@ -91,14 +91,15 @@ export function step(p, L, input, dt) {
   } else if (p.slip > .25) p.spin += (p.vu < 0 ? -1 : 1) * Math.PI * 2 * dt / .85;   // 물 위에서 한 바퀴 핑 돈다
   else p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt), Math.abs(p.spin % (Math.PI * 2)) < .02 && (p.spin = 0);
 
+  const pull = 2 * p.rush + (p.follow ? .4 : 0);   // 번개를 쓰는 동안은 너무 빨라 다 따라갈 수 없으므로, 둘레의 빛을 넓게 빨아들인다. 쉬움에서는 늘 조금 넉넉하다
   while (p.oi < L.orbs.length && L.orbs[p.oi].s < p.s - 3) p.oi++;
   for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7 / wide; i++) {
     const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7 / wide) continue;
-    if (Math.abs(o.u - p.u) < 1.15 && Math.abs(o.h - .7 - p.h) < 1.5) { o.taken = true; p.got += o.line ? 3 : 1; p.gauge = Math.min(FILL, p.gauge + (o.line ? 3 : 1)); p.light += o.line ? .035 : .022; p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
-      if (o.line && ++o.line.got === o.line.need) { p.gold++; p.boost = Math.max(p.boost, 1.8); p.light += .15; p.ev.push({ e: "line" }); trick(p, 500); } }   // 금빛 길을 다섯에 넷 먹으면
+    if (Math.abs(o.u - p.u) < 1.15 + pull && Math.abs(o.h - .7 - p.h) < (o.tall ? 2.6 : 1.5) + pull * 2) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + 1); p.light += .022; p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
+      if (o.line && ++o.line.got === o.line.need) { p.gold++; p.boost = Math.max(p.boost, .8); p.light += .15; p.ev.push({ e: "line" }); trick(p, 500); } }   // 금빛 길을 다섯에 넷 먹으면
   }
   while (p.ii < L.items.length && L.items[p.ii].s < p.s - 3) p.ii++;
-  for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9 / wide; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 && p.h < 2.4) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item", o }); } }
+  for (let i = p.ii; i < L.items.length && L.items[i].s < p.s + 1.9 / wide; i++) { const o = L.items[i]; if (!o.taken && Math.abs(o.u - p.u) < 1.35 + pull && p.h < 2.4 + pull * 2) { o.taken = true; p.items = Math.min(POCKET, p.items + 1); p.ev.push({ e: "item", o }); } }
   if (p.gauge >= FILL && p.items < POCKET) { p.gauge = 0; p.items++; p.ev.push({ e: "item" }); }   // 주머니가 차 있으면 가득 찬 채 기다렸다가, 하나 쓰면 채워진다
   if (p.light >= 1) { p.light = 0; p.burst = 3.2; p.ev.push({ e: "burst" }); }
   if (!p.done && p.s >= L.len) { p.done = true; p.end = p.t; p.points = Math.round(p.score); p.ev.push({ e: "finish" }); }
@@ -106,8 +107,7 @@ export function step(p, L, input, dt) {
 
 /** 제목 화면에서 혼자 타는 손. 빛알 길을 따라간다. */
 export function pilot(p, L) {
-  const ahead = p.s + p.v * .42; let i = L.path.findIndex((q) => q.s > ahead); i = Math.max(1, i);
-  const a = L.path[i - 1], b = L.path[i], t = clamp((ahead - a.s) / (b.s - a.s), 0, 1), u = a.u + (b.u - a.u) * t * t * (3 - 2 * t);
+  const u = along(L.path, p.s + p.v * .42 / stretch(p.s)), hop = !p.air && L.hops?.some((s) => s > p.s && (s - p.s) * stretch(p.s) < p.v * .36);
   const e = u - p.u - p.vu * .12, x = clamp(e * .7 - drift(p) / (8.5 + p.v * .1), -1, 1);
-  return { x, brake: Math.abs(e) > 1.1 && Math.abs(x) > .6 && !p.air, tuck: false, jump: false, item: p.items > 1 && p.turbo === 0 && Math.abs(e) < .8 };
+  return { x, brake: Math.abs(e) > 1.1 && Math.abs(x) > .6 && !p.air, tuck: false, jump: !!hop, item: p.items > 1 && p.turbo === 0 && Math.abs(e) < .8 };
 }
