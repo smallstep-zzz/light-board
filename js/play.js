@@ -8,6 +8,8 @@ export const start = () => ({ s: 0, u: 0, h: 0, v: 14, vu: 0, vh: 0, air: false,
 const rampH = (x, k = 1) => { const t = (x + 2.6) / 5.2; return .02 + (.9 * t * t + .1 * t) * 1.15 * k; }, RAIL = .55;
 
 export const FLOW = 8, POCKET = 3, TURBO = 2.6, FILL = 50, TWIRL = 5;   // FILL: 번개 하나가 되는 빛의 수, TWIRL: 공중 한 바퀴가 채우는 빛
+/** 쉬움에서는 번개와 빛의 힘이 절반만 찬다: 빛 100개에 번개 하나 */
+const half = (p) => (p.follow ? .5 : 1);
 /** 굽은 길이 바깥으로 미는 빠르기. 쉬움(p.follow)에서는 길을 저절로 따라가므로 없다. 가만히 있으면 길가까지 밀리고, 기울이는 힘(8.5 + v/10)보다는 약하다 */
 export const drift = (p) => p.follow ? 0 : clamp(-bend(p.s) / (stretch(p.s) * stretch(p.s) * stretch(p.s)) * p.v * p.v * .4, -9, 9);
 /** 멋지게 해낸 일: 흐름이 한 칸 오르고, 흐름만큼 빨라지고 점수가 불어난다. 쉬면 한 칸씩 식고, 부딪히면 끊긴다. 미끄러지기만 되풀이하면 점수가 준다 */
@@ -43,7 +45,7 @@ export function step(p, L, input, dt) {
   p.vu = ease(p.vu, p.steer * (8.5 + p.v * .1) * (sliding ? 1.18 : input.tuck && !p.air ? .78 : p.air && p.airT > .22 ? .4 : 1) * (p.done ? 0 : 1) + out * (p.done ? 0 : 1) + p.wind * (p.air ? 1.8 : 1), grip, dt);
   // 난간: 올라서면 그 위를 따라 미끄러진다. 뛰거나 한쪽으로 끝까지 기울이면 내려온다
   if (p.rail) {
-    const q = p.rail, end = p.s > q.s + q.len, off = p.railT > .3 && Math.abs(p.steer) > .85; p.railT += dt; p.vu = 0; p.u = ease(p.u, q.u, 16, dt); p.h = ease(p.h, RAIL, 20, dt); p.gauge = Math.min(FILL, p.gauge + 5 * dt); p.light += .06 * dt; p.score += 200 * dt; p.slide = ease(p.slide, .5, 9, dt);
+    const q = p.rail, end = p.s > q.s + q.len, off = p.railT > .3 && Math.abs(p.steer) > .85; p.railT += dt; p.vu = 0; p.u = ease(p.u, q.u, 16, dt); p.h = ease(p.h, RAIL, 20, dt); p.gauge = Math.min(FILL, p.gauge + 5 * half(p) * dt); p.light += .06 * dt; p.score += 200 * dt; p.slide = ease(p.slide, .5, 9, dt);
     if (end || off || input.jump) { p.rail = null; p.air = true; p.airT = 0; p.vh = input.jump ? 7.6 : end ? 4.2 : 3; p.vu = off ? p.steer * 9 : p.steer * 4; p.ev.push({ e: input.jump ? "jump" : "launch" }); }
   }
   p.u += p.vu * dt;
@@ -82,7 +84,7 @@ export function step(p, L, input, dt) {
     if (input.jump && p.lip && p.airT < .13) { p.vh += 2.6; p.lip = false; trick(p, 150); }   // 점프대 끝에서 맞춰 뛰면 더 높이 난다
     if (!p.airT) p.spun = 0;   // 회전은 한 번 뜬 동안만 센다
     p.airT += dt; p.vh -= GRAV * dt; p.h += p.vh * dt;
-    if (p.airT > .22) { const w = p.steer * 8.5 * dt; p.spin += w; p.spun += w; p.gauge = Math.min(FILL, p.gauge + Math.abs(w) / (Math.PI * 2) * TWIRL); }                       // 공중에서 기울이면 돈다
+    if (p.airT > .22) { const w = p.steer * 8.5 * dt; p.spin += w; p.spun += w; p.gauge = Math.min(FILL, p.gauge + Math.abs(w) / (Math.PI * 2) * TWIRL * half(p)); }                       // 공중에서 기울이면 돈다
     if (p.h <= ground && p.vh < 0) {
       const x = Math.abs(p.spun) / (Math.PI * 2), turns = Math.round(x), clean = turns > 0 && Math.abs(x - turns) < .16; p.air = false; p.h = ground; p.light += turns * .12;
       p.ev.push({ e: "land", k: clamp(-p.vh / 11, 0, 1), turns, clean }); p.vh = 0;
@@ -95,7 +97,7 @@ export function step(p, L, input, dt) {
   while (p.oi < L.orbs.length && L.orbs[p.oi].s < p.s - 3) p.oi++;
   for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7 / wide; i++) {
     const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7 / wide) continue;
-    if (Math.abs(o.u - p.u) < 1.15 + pull && Math.abs(o.h - .7 - p.h) < (o.tall ? 2.6 : 1.5) + pull * 2) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + 1); p.light += .022; p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
+    if (Math.abs(o.u - p.u) < 1.15 + pull && Math.abs(o.h - .7 - p.h) < (o.tall ? 2.6 : 1.5) + pull * 2) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + half(p)); p.light += .022 * half(p); p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
       if (o.line && ++o.line.got === o.line.need) { p.gold++; p.boost = Math.max(p.boost, .8); p.light += .15; p.ev.push({ e: "line" }); trick(p, 500); } }   // 금빛 길을 다섯에 넷 먹으면
   }
   while (p.ii < L.items.length && L.items[p.ii].s < p.s - 3) p.ii++;

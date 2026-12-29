@@ -35,12 +35,12 @@ const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 let told = -1;
 function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, i); U.uP.value = 0; }
 function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); document.querySelectorAll("#stages button").forEach((b, i) => { b.setAttribute("aria-pressed", i === k); const t = store.get(hard, i); b.querySelector("small").textContent = t ? secs(t, 1) : ""; }); }
-function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; log = null; told = -1; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actAt(s))); first = true; seen = 1; tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
+function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = hard ? say("light") : say("light").replace("50", "100"); }); log = null; told = -1; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actAt(s))); first = true; seen = 1; tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const caption = (i) => { const c = $("#cap"); c.innerHTML = `<b>${acts[i].name}</b><i>${i + 1} / ${acts.length}</i>`; c.classList.toggle("high", !!acts[i].late); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); };
 
 // 조작
 const K = new Set(), LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], DOWN = ["ArrowDown", "KeyS"], USE = ["ShiftLeft", "ShiftRight", "KeyE"], UP = ["ArrowUp", "KeyW"], any = (a) => a.some((k) => K.has(k)); let hop = false, zap = false, hand = pad(); const COARSE = matchMedia("(pointer: coarse)");
-const go = () => { if (control === "tilt" && COARSE.matches && !asked && mode !== "pause") { audio.start(); return void allow().then(go); } if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); hand = pad(COARSE.matches); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); } else if (mode === "pause") pause(false); };
+const go = () => { if (control === "tilt" && COARSE.matches && !asked && mode !== "pause") { audio.start(); return void allow().then(go); } if (mode === "title" || mode === "end") { audio.start(); run = ticket(); seed = run?.seed ?? (Math.random() * 1e9) | 0; audio.stage(stage); fresh(); hand = pad(COARSE.matches); log = []; mode = "play"; document.body.dataset.mode = "play"; caption(0); $("#coach").classList.remove("on"); document.querySelectorAll(".hint").forEach((e) => e.classList.remove("hint")); coach = teach(); } else if (mode === "pause") pause(false); };
 const pause = (on) => { if (on && mode !== "play") return; mode = on ? "pause" : "play"; document.body.dataset.mode = mode; audio.pause(on); K.clear(); hand.fingers.clear(); thumbs.clear(); };
 
 // 휴대폰 조작 고르기: drag 끌기, button 단추, tilt 돌리기
@@ -81,6 +81,25 @@ function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = 
     return held("slide") ? { ...press(h.x, true, false, p), jump: h.jump, item: z } : { ...h, item: z };
   } return { x: g - l, brake: any(DOWN), tuck: any(UP), jump: j, item: z }; }
 
+// 처음 타는 사람에게: 기울이기, 뛰기, 번개를 하나씩. 해내면 넘어가고, 안 해도 잠시 뒤 넘어간다. 끝까지 한 번 보면 다시 나오지 않는다
+let coach = null;
+function teach() {
+  try { if (localStorage.getItem("light-board-taught")) return null; } catch { /* 저장이 막히면 판마다 나온다 */ }
+  const touch = COARSE.matches, way = control === "tilt" && tilt === null ? "drag" : control;
+  return { i: 0, t: -3.4, ok: false, steps: [
+    { say: touch ? { drag: ["drag", "follow"], button: ["arrows", "lean"], tilt: ["tilts", "lean"] }[way] : ["← →", "lean"], did: (q) => Math.abs(q.x) > .3, at: touch && way === "button" ? "#keys [data-k=left],#keys [data-k=right]" : "" },
+    { say: [touch ? "up" : "space", "jump"], did: (q) => q.jump, at: touch ? "#hop" : "" },
+    { say: [touch ? "bolt" : "Shift", "flash"], did: (q) => q.item, at: "#pocket" }] };
+}
+function guide(dt, input) {
+  const c = coach, box = $("#coach"), q = c?.steps[c.i], off = () => { box.classList.remove("on"); document.querySelectorAll(".hint").forEach((e) => e.classList.remove("hint")); }; if (!c) return;
+  if (p.done) { off(); coach = null; return; }
+  c.t += dt; if (c.t < 0) return; c.ok ||= q.did(input);
+  if (!box.classList.contains("on") && !c.shut) { const word = (k) => (/^[a-z]/.test(k) ? say(k) : k); box.children[0].textContent = word(q.say[0]); box.children[1].textContent = word(q.say[1]); box.classList.add("on"); if (q.at) document.querySelectorAll(q.at).forEach((e) => e.classList.add("hint")); }
+  if (!c.shut && (c.t > 7 || (c.ok && c.t > 1.6))) { off(); c.shut = true; c.t = 6.2; }
+  if (c.shut && c.t > 6.7) { c.i++; c.t = 0; c.ok = c.shut = false; if (c.i === c.steps.length) { coach = null; try { localStorage.setItem("light-board-taught", "1"); } catch { /* 저장이 막히면 다음에도 나온다 */ } } }
+}
+
 let finish = 0, run = null, log = null, sent = null;   // run: 서버가 준 표, log: 순위를 매길 조작 기록
 function results() {
   const time = p.end, best = store.get(L.hard), top = best ? Math.min(best, time) : time, high = Math.max(store.high(L.hard), p.points); store.set(L.hard, top); store.high(L.hard, high); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
@@ -91,7 +110,7 @@ function results() {
 function frame(dt) {
   dt = Math.round(dt * 1e6) / 1e6; t += dt; stroll += dt; const playing = mode === "play", auto = !playing || dev.auto; let input = dev.input ? dev.input : p.done ? { x: 0, brake: p.v > 9, tuck: false, jump: false, item: false } : auto ? pilot(p, L) : hands();
   if (playing && log && !p.done) input = pack(log, input, dt);
-  advance(p, L, input, dt);
+  advance(p, L, input, dt); if (playing) guide(dt, input);
   if (mode === "title" && p.s > L.len - 40) fresh(60);
   for (const e of p.ev) { if (playing) audio.ev(e);
     if (e.e === "trick" && playing) praise(e); if (e.e === "line") { kick = Math.max(kick, .9); flash = calm ? 0 : .10; post.fin.tint.value.set(1, .78, .30); }

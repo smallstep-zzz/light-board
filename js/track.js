@@ -139,12 +139,12 @@ export function route(L, seed, hard, mix, room) {
   const at = (s) => along(path, s), flying = (s) => air.some((a) => s > a.o.s - 3 && s < a.end), rail = (s) => L.rails.find((q) => used.has(q) && s > q.s - 2 && s < q.s + q.len + 2), hop = (s) => hops.find((h) => Math.abs(s - h) < LOW);
   L.things = L.things.filter((o) => used.has(o) || Math.abs(at(o.s) - o.u) > KIND[o.kind].w / 2 + 1);
   L.rails = L.rails.filter((q) => { if (used.has(q)) return true; for (let s = q.s - 4; s < q.s + q.len + 2; s += 2) if (Math.abs(at(s) - q.u) < 1.8) return false; return true; });
-  L.spots = L.spots.filter((o) => { if (o.kind === "slick") return Math.abs(at(o.s) - o.u) > 2.9; o.u = at(o.s); return !flying(o.s) && !rail(o.s) && !hop(o.s); });
+  let pads = 0; L.spots = L.spots.filter((o) => { if (o.kind === "slick") return Math.abs(at(o.s) - o.u) > 2.9; o.u = at(o.s); return !flying(o.s) && !rail(o.s) && !hop(o.s) && (hard || pads++ % 2 === 0); });   // 쉬움에서는 발판도, 길의 번개도 절반만
   L.orbs = []; L.items = []; L.lines = [];
   let next = L.from + 70 + r() * 60;
   for (let s = L.from + 25; s < L.len - 12; s += GAP) {
     if (flying(s)) continue; const h = hop(s), on = rail(s);
-    if (s > next && h === undefined && !on) { L.items.push({ s, u: at(s), h: .9 }); next = s + 290 + r() * 110; continue; }
+    if (s > next && h === undefined && !on) { L.items.push({ s, u: at(s), h: .9 }); next = s + (290 + r() * 110) * (hard ? 1 : 2); continue; }
     L.orbs.push({ s, u: at(s), h: h !== undefined ? .7 + 1.7 * (1 - ((s - h) / LOW) ** 2) : on ? 1.25 : .7 });
   }
   // 점프대 위: 느릴 때와 빠를 때 나는 높이의 가운데에 놓고, 위아래로 넉넉히 먹힌다(tall)

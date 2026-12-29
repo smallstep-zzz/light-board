@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LightFall</title>
+<style>
+body{margin:0;background:#0a0f2b;color:#eef6ff;font:500 17px/1.7 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",system-ui,sans-serif}main{max-width:680px;margin:auto;padding:max(6vh,32px) 24px 64px;word-break:keep-all;overflow-wrap:anywhere}h1{margin:0 0 28px;font-size:34px;letter-spacing:-.03em;line-height:1.2}h2{margin:28px 0 4px;font-size:20px}p{margin:0}a{color:#ffc832}.ask{display:inline-block;margin:24px 0 32px;padding:12px 22px;background:#ffb02e;color:#0a0f2b;font-weight:800;text-decoration:none}:focus-visible{outline:3px solid #eef6ff;outline-offset:3px}
+</style>
+<main><h1></h1><div id="text"></div><a class="ask" href="https://github.com/smallstep-zzz/light-board/issues/new" rel="noopener"></a><p><a href="./">LightFall</a> · <time datetime="2026-12-29">2026-12-29</time></p></main>
+<script type="module">
+import { choose } from "./js/words.js?v=205";
+import { PRIVACY } from "./js/privacy.js?v=205";
+const ask = new URLSearchParams(location.search).get("lang"), { key } = choose([...(ask ? [ask] : []), ...navigator.languages]), [title, parts, act] = PRIVACY[key], el = (n, t) => Object.assign(document.createElement(n), { textContent: t });
+document.documentElement.lang = key; document.title = `${title} · LightFall`; document.querySelector("h1").textContent = title; document.querySelector(".ask").textContent = act;
+document.querySelector("#text").append(...parts.flatMap(([a, b]) => [el("h2", a), el("p", b)]));
+</script>

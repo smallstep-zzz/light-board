@@ -8,7 +8,7 @@ const $ = (q) => document.querySelector(q), el = (tag, text, cls) => { const e =
 const keep = { get: (k) => { try { return localStorage.getItem("light-board-" + k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem("light-board-" + k, v); } catch { /* 저장이 막혀도 된다 */ } } };
 async function call(path, body) {
   let r; try { r = await fetch(API + path, body === undefined ? {} : { method: "POST", body, signal: AbortSignal.timeout(15000) }); } catch { throw new Error(t("offline")); }
-  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((KO && d.error) || t({ 429: "busy", 409: "stale", 404: "late", 400: "bad" }[r.status] ?? "offline")); return d;
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error((KO && d.error) || t({ 429: "busy", 409: "stale", 404: "late", 400: "bad", 422: "badname" }[r.status] ?? "offline")); return d;
 }
 
 // 표: 달리기 전에 미리 받아 둔다. 서버가 배치를 정해야 기록을 다시 돌려 볼 수 있다
