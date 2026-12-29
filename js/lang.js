@@ -9,6 +9,8 @@ export const t = (k, v) => T[k].replace("{}", v);
 const num = (n, d) => { const o = { minimumFractionDigits: d, maximumFractionDigits: d }; try { return n.toLocaleString(tag, o); } catch { return n.toLocaleString(key, o); } };
 export const secs = (n, d) => t("sec", num(n, d));
 const lands = new Intl.DisplayNames([key], { type: "region" });
+/** 스테이지 q가 시작하고(0) 끝나는(1) 세상의 곳: [이름, 나라]. 섬 나라처럼 둘이 같으면 이름만 */
+export const place = (q, end) => { const k = STAGES.filter((x) => x.lands).indexOf(q), a = T.places.split("|")[k * 2 + end], b = lands.of(q.lands[end]); return a === b ? [a, ""] : [a, b]; };
 export const land = (code) => lands.of(code), byName = new Intl.Collator(key).compare;
 document.documentElement.lang = key;
 if (!KO) STAGES.forEach((q, k) => { const [name, ...acts] = T.names[k].split("|"); q.name = name; q.to = t("next", name); q.acts.forEach((a, i) => { a.name = acts[i]; }); });

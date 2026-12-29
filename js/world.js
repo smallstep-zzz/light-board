@@ -170,7 +170,7 @@ export function buildWorld(props) {
   const LAND0 = [0, 0, 0, 0], landOf = (i) => acts[Math.max(0, Math.min(acts.length - 1, i))].land || LAND0, fr = (x) => x - Math.floor(x), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const n1 = (x) => { const i = Math.floor(x), f = sm(0, 1, x - i), h = (k) => fr(Math.sin(k * 91.7) * 4375.5); return h(i) + (h(i + 1) - h(i)) * f; };
   const ground = (s, u) => { const x = dayAt(s) - .5, i = Math.floor(x), f = sm(.42, .58, x - i), g = landOf(i).map((v, k) => v + (landOf(i + 1)[k] - v) * f), e = Math.max(0, Math.abs(u) - 7.6), r = n1(s * .021 + Math.sign(u) * 7) * n1(u * .05 + s * .011), c = u < 0 ? g[0] : g[1], k = Math.max(0, e - 3 - 4 * r); return -(e * .17 + e * e * .0004) * (1 - g[2]) + Math.min(e * .22, 14) * (r * 2.4 - .5) * sm(0, 30, e) * (1 - g[2] * .85) * (1 - c) - c * (k * .9 + k * k * .05); };
-  const PITCH = 13; let canvasOn = false, stormOn = false, saltOn = false, last = -1, lastBase = -1;
+  const PITCH = 13; let canvasOn = false, stormOn = false, saltOn = false, ownOn = false, last = -1, lastBase = -1;
   // 큰 굽이에서는 s 1m가 1m보다 길다. 실제로 잰 거리로 집과 돌길을 놓아야 틈이 벌어지지 않는다
   let ruler = null; const measure = () => { ruler = [0]; for (let s = 0; s < ACT * (acts.length + 2); s++) ruler.push(ruler[s] + Math.hypot(1, slopeX(s + .5))); };
   const arcOf = (s) => { if (!ruler || s < 0) return s; const i = Math.min(ruler.length - 2, Math.floor(s)); return ruler[i] + (ruler[i + 1] - ruler[i]) * (s - i); };
@@ -206,7 +206,7 @@ export function buildWorld(props) {
   };
   // 언덕길: 노란 길가 말뚝과 드문 바위만
   SET.storm = (i, side, s, act, r) => { for (const d of [0, 6.5]) put("post", s + d, side * 8.15, 0, 0, 1); if (r() < .45) { const u = side * (11 + r() * 34), x = s + r() * PITCH; put("rock", x, u, ground(x, u) - .2, r() * 6.3, .5 + r() * r() * 2.4); } };
-  api.set = SET;
+  api.set = SET; api.ground = ground;
   function scenery(base) {
     for (const k of FREE) kinds[k].count = 0;
     for (let i = base - 2; i < base + 46; i++) for (const side of [-1, 1]) {
@@ -222,7 +222,7 @@ export function buildWorld(props) {
     for (const k in kinds) kinds[k].instanceMatrix.needsUpdate = true;
   }
   function gates(s) {
-    kinds.gate.count = 0; if (stormOn || saltOn) return void (kinds.gate.instanceMatrix.needsUpdate = true); const next = Math.round(dayAt(s));
+    kinds.gate.count = 0; if (stormOn || saltOn || ownOn) return void (kinds.gate.instanceMatrix.needsUpdate = true); const next = Math.round(dayAt(s));
     for (let g = Math.max(1, next); g <= Math.min(acts.length, next + 1); g++) for (let i = 0; i < 9; i++) put("gate", edge(g) - 44 + i * 9, 0, 4.2 + i * .25, 0, 10.5 + i * .5, 0, Math.PI / 4 + i * .21 + g);
     kinds.gate.instanceMatrix.needsUpdate = true;
   }
@@ -248,6 +248,8 @@ export function buildWorld(props) {
   const bare = "*(1.+.25*pow(i.y,1.7));", stormGrass = mat(reedM.vertexShader.replace("void main(){", pitGLSL + "void main(){").replace(bare, bare + "H*=smoothstep(1.,1.7,pitAt(vec2(u,s)));"), reedM.fragmentShader, { side: T.DoubleSide });
   const ng = new T.InstancedBufferGeometry(); ng.index = tg.index; for (const k in tg.attributes) ng.setAttribute(k, tg.attributes[k]); ng.instanceCount = 2200;
   const lawn = new T.Mesh(ng, mat(stormGrass.vertexShader.replace("mod(i.x*170.-uPS.x,170.)", "mod(i.x*55.-uPS.x,55.)").replace("smoothstep(163.,115.,d)", "smoothstep(48.,26.,d)"), reedM.fragmentShader, { side: T.DoubleSide })); lawn.frustumCulled = false; lawn.visible = false; scene.add(lawn);
+  // 익숙한 풍경에는 진짜 풀이 자란다: 달리는 바람에 눕고 일어선다. 낯선 세계로 넘어가면 사라진다. 민들레 들판(2400m부터)은 끝까지 풀밭이다
+  const homeGrass = mat(reedM.vertexShader.replace("void main(){", "uniform vec4 uReal;void main(){").replace(bare, bare + "H*=s>2400.?1.-smoothstep(-10.,30.,uReal.y-s):s<470.?1.-clamp((uReal.x-s)/40.,0.,1.):0.;"), reedM.fragmentShader, { side: T.DoubleSide });
   // 노란 꽃: 풀 뭉치마다 네 잎 꽃 여섯 송이. 흔들림은 풀과 같은 식을 쓴다
   const BN = 6, fv = [], fq = [], fi = []; for (let b = 0; b < BN; b++) { const a = b * 2.4, l = .05 + .13 * Math.sqrt(b / BN), c = [Math.cos(a) * l, 1.02 - b * .055, Math.sin(a) * l], z = .115 - b * .006, T1 = [Math.sin(a), .25 * Math.cos(b * 3), Math.cos(a)], T2 = [.35 * Math.cos(a), .9, -.35 * Math.sin(a)]; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { fv.push(...c.map((v, k) => v + (T1[k] * x + T2[k] * y) * z)); fq.push(x, y, b); } fi.push(...[0, 1, 2, 0, 2, 3].map((k) => k + b * 4)); }
   const bg = new T.InstancedBufferGeometry(); bg.setAttribute("position", new T.Float32BufferAttribute(fv, 3)); bg.setAttribute("q", new T.Float32BufferAttribute(fq, 3)); bg.setIndex(fi); bg.setAttribute("i", tg.attributes.i); bg.instanceCount = RN; U.uBloom = { value: 0 };
@@ -270,12 +272,12 @@ export function buildWorld(props) {
   const whale = new T.Mesh(geo("whale"), mat(PROP_VS.replace("vec4 w=m*", "vec3 position=position;position.y+=sin(uT*1.1-position.z*.16)*(.35+.10*max(0.,-position.z)*.6);position.y+=sin(uT*1.1+.6)*max(0.,abs(position.x)-2.4)*.22*step(-3.,position.z);vec4 w=m*"), PROP_FS, { vertexColors: true, side: T.DoubleSide })); whale.frustumCulled = false; whale.visible = false; scene.add(whale);
 
   /** 매 순간: 창을 옮기고 보이는 것만 다시 놓는다 */
-  api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); canvasOn = STAGES[k].key === "canvas"; stormOn = STAGES[k].key === "storm"; saltOn = STAGES[k].key === "salt"; lawn.visible = stormOn; road.material = saltOn ? api.floor : stormOn ? pitM : roadM; reeds.material = stormOn ? stormGrass : reedM; tg.instanceCount = stormOn ? RN / 2 : RN; U.uMoss.value = stormOn ? 1 : 0; U.uTurn.value = saltOn ? 3 : canvasOn || stormOn ? 1 : 0; partsFor(+STAGES[k].bendy || 0).forEach((q, i) => U.TP.value[i].set(...q));  [sky.material, api.envMat] = skyOf(k); last = -1; };
+  api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); canvasOn = STAGES[k].key === "canvas"; stormOn = STAGES[k].key === "storm"; saltOn = STAGES[k].key === "salt"; ownOn = !!api.floors[STAGES[k].key]; lawn.visible = stormOn; road.material = ownOn ? api.floors[STAGES[k].key] : saltOn ? api.floor : stormOn ? pitM : roadM; reeds.material = stormOn ? stormGrass : ownOn ? homeGrass : reedM; tg.instanceCount = stormOn ? RN / 2 : RN; U.uMoss.value = stormOn ? 1 : 0; U.uTurn.value = saltOn ? 3 : canvasOn || stormOn ? 1 : 0; partsFor(+STAGES[k].bendy || 0).forEach((q, i) => U.TP.value[i].set(...q));  [sky.material, api.envMat] = skyOf(k); last = -1; };
   const squash = (t) => { const k = Math.exp(-t * 5) * Math.cos(t * 24) * .55; return [1 + k * .12, 1 - k, 1 + k * .3]; };   // 튕긴 굴림대가 눌렸다 되돌아온다
   api.update = (p, L, act, local, camera, dt = 0) => {
     U.uLook.value.x = Math.max(-1, Math.min(1, p.u / 6)); U.uMoon.value = canvasOn ? sm(4.08, 4.20, dayAt(p.s)) * (1 - sm(4.28, 4.42, dayAt(p.s))) : 0; U.uBloom.value = canvasOn ? sm(4.4, 4.9, dayAt(p.s)) : 0; bloom.visible = canvasOn && act >= 5;   // 밀밭은 금빛 그대로, 꽃은 소용돌이치는 밤 끝에서부터
     // 그림 속 별과 달이 화면 위쪽에 걸리도록 길과 눈높이를 천천히 따라간다. 길이 출렁일 때 함께 튀지 않는다
-    if (canvasOn || stormOn || saltOn) { yaw += (Math.atan(slopeX(p.s + 45)) * .9 - yaw) * (1 - Math.exp(-1.6 * dt)); const tall = camera.fov * Math.PI / 360, z = Math.min(.232, .232 * Math.max(.75, camera.aspect * 1.5)), aim = Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(fwd).y))) + tall - (camera.aspect < 1 ? tall * .34 : .03) - z; up += (aim - up) * (dt > 0 && Math.abs(aim - up) < .5 ? 1 - Math.exp(-2.4 * dt) : 1); U.uLook.value.set(U.uLook.value.x, up, yaw, z / .232); }
+    if (canvasOn || stormOn || saltOn || ownOn) { yaw += (Math.atan(slopeX(p.s + 45)) * .9 - yaw) * (1 - Math.exp(-1.6 * dt)); const tall = camera.fov * Math.PI / 360, z = Math.min(.232, .232 * Math.max(.75, camera.aspect * 1.5)), aim = Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(fwd).y))) + tall - (camera.aspect < 1 ? tall * .34 : .03) - z; up += (aim - up) * (dt > 0 && Math.abs(aim - up) < .5 ? 1 - Math.exp(-2.4 * dt) : 1); U.uLook.value.set(U.uLook.value.x, up, yaw, z / .232); }
     const spot = (i) => acts[Math.min(acts.length - 1, i)].spot || 0; U.uDay.value = stormOn ? tale(stormDay(p.s)) : dayAt(p.s); U.uSpot.value = spot(act) + (spot(act + 1) - spot(act)) * sm(ACT - 120, ACT, local); beam.visible = U.uSpot.value > .01;
     const dance = (U.uDay.value - 4.37) / .35; if (canvasOn && dance > -.05 && dance < 1.05) { fill(U.uDan.value, dance, U.uT.value); U.uDanX.value = across(dance); }
     const wash = (a) => { const t = (U.uDay.value - a) / .14; return canvasOn && t > 0 ? p.s - 12 + 800 * Math.min(1, t) ** 2.6 : -1e4; }; U.uRoom.value.set(wash(2.15), wash(2.55)); if (U.uDay.value > 2.69) U.uRoom.value.set(-1e4, -1e4);
@@ -295,7 +297,6 @@ export function buildWorld(props) {
     const w = (local - 150) / 240; whale.visible = seaOn && w > 0 && w < 1;
     if (whale.visible) { const q = at(p.s + 125 - w * 50, 66 - w * 118); whale.position.set(q[0], roadY(p.s) + 21 + Math.sin(w * Math.PI) * 5, q[2]); whale.rotation.set(Math.sin(U.uT.value * .5) * .08, -Math.PI * .36, .22, "YXZ"); whale.scale.setScalar(1.9); }
   };
-  api.ground = ground;
   api.reset = () => { last = lastBase = -1; api.rolling = []; if (canvasOn && !ruler) measure(); };
   return api;
 }

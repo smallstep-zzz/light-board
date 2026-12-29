@@ -455,6 +455,206 @@ vec3 sPolar(vec3 d,float az){float y=abs(d.y),x=az-uLook.z,t=smoothstep(5.,5.7,u
   float e=.006+.022*vn(vec2(az*3.1,4.))*vn(vec2(az*11.,2.));return mix(c,vec3(.020,.042,.055),smoothstep(e+.002,e-.002,y)*.85);}
 `;
 
+/** 0~1: 새 차원의 것이 얼마나 서 있나. 첫머리와 끝에서는 익숙한 풍경(home.js)에 자리를 내준다 */
+export const TAME = `uniform vec4 uReal;float tame(float s){return s<1000.?clamp((uReal.x-s)/60.,0.,1.):s>2400.?1.-clamp((uReal.y-s)/60.,0.,1.):1.;}`;
+/** 세상의 하늘(home.js의 여섯 곳) 가운데 달. m은 달이나 해의 자리 */
+const HOMESKY = `uniform vec4 uReal;
+vec3 hMoon(vec3 c,vec2 e,float R,float k){float r=length(e)/R;c+=vec3(.75,.78,.85)*.16*k*exp(-max(0.,r-1.)*1.3);if(r>1.05)return c;vec2 u=e/R;float m=smoothstep(.10,.75,fbm(vec3(u*2.6+21.,6.))*.9+.55*exp(-dot(u-vec2(-.35,.30),u-vec2(-.35,.30))*3.)+.35*exp(-dot(u-vec2(.15,.55),u-vec2(.15,.55))*7.)-.35),cr=smoothstep(.60,.72,vn(u*7.+19.))+2.*exp(-dot(u-vec2(.10,-.62),u-vec2(.10,-.62))*60.);vec3 g=vec3(.93,.90,.82)*(.86-.26*m+.08*cr)*(1.-.18*r*r);return mix(c,k<.9?c+g*.30:g,smoothstep(1.02,.98,r));}
+`;
+/** 돌의 결과 빛깔. h는 결을 따라가는 높이, lit는 위에서 새어 든 빛 */
+export const STRATA = `float grainy(float h){return .5+.28*sin(h*3.1+1.3*sin(h*.7))+.16*sin(h*8.7+2.*sin(h*1.9))+.10*sin(h*21.);}
+vec3 slotRock(float h,float lit){float b=grainy(h);vec3 c=mix(vec3(.050,.026,.110),vec3(.25,.085,.190),smoothstep(0.,.36,lit));c=mix(c,vec3(.72,.27,.20),smoothstep(.28,.66,lit));c=mix(c,vec3(1.,.68,.40),smoothstep(.66,1.0,lit));return c*(.66+.50*b);}`;
+/** 0 호이안의 보름밤, 1 열기구가 뜨는 카파도키아의 새벽 */
+const EAST = `vec3 homeSky(int w,vec2 q,vec2 m){float y=q.y;vec3 c;vec2 e=q-m;
+ if(w==0){float cl=smoothstep(.48,.76,fbm(vec3(q.x*1.4+uT*.006+4.,y*4.2,2.)));c=mix(vec3(.30,.165,.095),vec3(.085,.095,.175),smoothstep(0.,.15,y));c=mix(c,vec3(.016,.030,.085),smoothstep(.10,.70,y));c+=stars(normalize(vec3(sin(q.x),y,-cos(q.x))),40.,.07,.09)*.45*smoothstep(.2,.6,y)*(1.-cl);c=mix(c,vec3(.075,.085,.140)+vec3(.24,.23,.22)*exp(-length(e)*4.5),cl*.65);c=hMoon(c,e,.098,1.);
+  // 강 건너 낮은 기와지붕과 등불
+  for(int i=0;i<2;i++){float k=float(i),x=q.x*(15.-4.*k)+k*7.,id=floor(x),f=abs(fract(x)-.5),h=.030-.010*k+.022*h1(id+k*9.)+.020*max(0.,1.-f*2.2);c=mix(c,mix(vec3(.105,.080,.095),vec3(.040,.032,.042),k),smoothstep(.0015,-.0015,y-h));vec2 g=vec2(q.x*(46.-10.*k),y*(95.-15.*k)),j=floor(g);float n=h2(j+k*7.);c+=mix(vec3(1.,.50,.14),n>.86?vec3(1.,.14,.10):vec3(1.,.66,.30),step(.7,n))*.85*step(.62,n)*smoothstep(.34,.10,length(fract(g)-.5))*step(y,h-.006)*step(-.012,y);}return c;}
+ c=mix(vec3(1.,.60,.34),vec3(.74,.52,.55),smoothstep(0.,.20,y));c=mix(c,vec3(.24,.36,.62),smoothstep(.14,.78,y));c+=vec3(.60,.30,.08)*exp(-length((q-vec2(.95,.03))*vec2(1.,1.6))*2.4);float wi=smoothstep(.45,.75,fbm(vec3(q.x*2.2-uT*.004+9.,y*12.,5.)));c=mix(c,vec3(1.,.70,.52),wi*.38*smoothstep(.7,.1,y));c=hMoon(c,e,.080,.6);
+ // 멀리 떠오른 기구들
+ for(int i=0;i<15;i++){float k=float(i),R=.010+.022*h1(k*3.7+1.)*h1(k+9.);vec2 b=q-vec2(-1.15+2.3*fract(k*.618+.1),.075+.42*h1(k*1.9+4.)+.006*sin(uT*.2+k*2.));if(abs(b.x)>R*1.1||abs(b.y)>R*1.9)continue;b/=R;float W=b.y>-.2?length(vec2(b.x,b.y*.92+.02)):abs(b.x)/max(.12,1.-pow((-b.y-.2)/1.15,1.35)*.86);float a=smoothstep(1.,.93,W)*step(-1.30,b.y)+step(abs(b.x),.13)*step(-1.75,b.y)*step(b.y,-1.5);vec3 A=k<4.?vec3(.62,.10,.07):k<8.?vec3(.80,.44,.08):k<12.?vec3(.12,.24,.46):vec3(.48,.12,.30);A=mix(A,vec3(.86,.70,.48),step(.5,fract(b.x*(2.2-.5*b.x*b.x)+.5)));c=mix(c,mix(A*(.62+.42*b.x)+vec3(.22,.10,.04),c,.28),min(1.,a));}
+ // 깎인 바위 골짜기
+ for(int i=0;i<3;i++){float k=float(i),x=q.x*(9.+7.*k)+k*5.,f=abs(fract(x)-.5)*2.,id=floor(x),h=.022-.018*k+.030*vn(vec2(q.x*2.6,k))+(.020+.040*h1(id+k*13.))*pow(max(0.,1.-f*1.25),1.5);c=mix(c,mix(vec3(.80,.52,.42),vec3(.46,.29,.225),k*.5)*(1.-.12*vn(vec2(q.x*90.,y*60.))),smoothstep(.0018,-.0018,y-h));}return c;}
+`;
+/** 2 페로 제도의 저녁, 3 라벤더 밭의 아침 */
+const NORTH = `vec3 homeSky(int w,vec2 q,vec2 m){float y=q.y;vec3 c;vec2 e=q-m;
+ if(w==2){float cl=smoothstep(.42,.72,fbm(vec3(q.x*1.2+uT*.008+4.,y*5.6,2.)));c=mix(vec3(.62,.42,.36),vec3(.22,.29,.42),smoothstep(0.,.13,y));c=mix(c,vec3(.030,.060,.145),smoothstep(.10,.66,y));c+=stars(normalize(vec3(sin(q.x),y,-cos(q.x))),34.,.11,.09)*.6*(1.-cl)*smoothstep(.2,.5,y);c=mix(c,mix(vec3(.34,.29,.33),vec3(.085,.115,.19),smoothstep(.04,.40,y))+vec3(.18,.19,.21)*exp(-length(e)*4.),cl*.62);c=hMoon(c,e,.085,1.);
+  // 바다, 그리고 계단처럼 깎인 섬들
+  vec3 s=mix(vec3(.20,.23,.30),vec3(.060,.095,.150),smoothstep(0.,-.09,y));s+=vec3(.30,.27,.26)*smoothstep(.80,.96,vn(vec2(q.x*60.,y*900.+uT)))*smoothstep(-.10,0.,y)*.4;c=mix(c,s,smoothstep(.0012,-.0012,y));
+  for(int i=0;i<3;i++){float k=float(i),x=q.x*(1.5+.5*k)+k*3.3+.4,p=vn(vec2(x*1.6,k)),h=(.24-.045*k)*smoothstep(.38,.86,p)*(k==2.?smoothstep(.05,-.35,q.x):1.),w=.5*vn(vec2(q.x*9.,k*3.+y*20.));h+=.006*vn(vec2(q.x*70.,k))-.010*smoothstep(.5,.9,vn(vec2(q.x*17.,k+5.)));vec3 M=mix(vec3(.175,.215,.275),vec3(.050,.082,.075),k*.5);M*=.90+.16*vn(vec2(q.x*26.,y*150.))-.13*smoothstep(.55,.9,.5+.5*sin(y*210.+w*9.+k))*(.3+w);c=mix(c,M,smoothstep(.0014,-.0014,y-h)*step(-.004,y));}
+  return mix(c,vec3(.30,.31,.37),.42*exp(-abs(y-.012)*38.));}
+ c=mix(vec3(1.,.70,.50),vec3(.70,.62,.68),smoothstep(0.,.20,y));c=mix(c,vec3(.17,.32,.62),smoothstep(.12,.80,y));float wi=smoothstep(.46,.74,fbm(vec3(q.x*1.8+uT*.005,y*10.,8.)));c=mix(c,vec3(1.,.74,.62),wi*.45*smoothstep(.75,.1,y));float r=length(e);return c+vec3(1.,.72,.40)*(.40*exp(-r*4.2)+.55*smoothstep(.080,.052,r));}
+`;
+/** 유리 조각(가까운 거리, 납줄까지의 거리, 번호 둘)과 그 색, 활자판의 글자. 바닥과 소품(paper.js)도 함께 쓴다 */
+export const CELLS = `uniform sampler2D uGlyph;float gly(vec2 q,float id){return texture2D(uGlyph,(vec2(mod(id,8.),floor(id/8.))+clamp(q,.03,.97))/8.).r;}
+vec4 cells(vec2 p){vec2 i=floor(p),f=fract(p),mr=vec2(0.),mg=vec2(0.);float m=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),r=g+.15+.7*h22(i+g)-f;float k=dot(r,r);if(k<m){m=k;mr=r;mg=g;}}float e=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),r=g+.15+.7*h22(i+g)-f;if(dot(mr-r,mr-r)>.0001)e=min(e,dot(.5*(mr+r),normalize(r-mr)));}return vec4(m,e,h2(i+mg),h2(i+mg+5.));}
+vec3 pane(float n){n=fract(n)*6.;return n<1.?vec3(.05,.20,.78):n<2.?vec3(.03,.55,.55):n<3.?vec3(.95,.52,.08):n<4.?vec3(.80,.08,.12):n<5.?vec3(.42,.12,.70):vec3(.10,.58,.24);}
+vec3 normal_(vec3 p){vec3 a=abs(p);a.y=abs(p.y)<=.5?a.y:0.;return a.z>=max(a.x,a.y)-1e-4?vec3(0.,0.,1.):a.x>=a.y?vec3(1.,0.,0.):vec3(0.,1.,0.);}
+`;
+// 종이 달밤: 달을 둘러싼 고리 모양으로 겹겹이 오려 붙인 하늘. 앞 장일수록 짙고, 겹마다 그림자가 진다
+const PAPER = CELLS + HOMESKY + EAST + STRATA + `
+uniform float uDay;uniform vec4 uPoke;uniform vec2 uDye;
+float pG(vec2 q){return .93+.09*vn(q*95.)+.07*vn(q*vec2(24.,230.));}
+vec3 pLay(vec3 c,float d,vec3 k){float w=fwidth(d)*.8+.0006;c*=1.-.58*exp(-max(d,0.)*24.);return mix(c,k*(1.+.50*smoothstep(.0065,.0,-d)),smoothstep(w,-w,d));}
+vec3 pMoon(vec2 q,vec2 m,float R,vec3 mo,vec3 lo,vec3 hi,float n){vec2 e=q-m;float r=length(e),a=atan(e.y,e.x);vec3 c=lo*1.25+mo*.10*exp(-max(0.,r-R)*7.);c*=1.-.35*exp(-max(0.,r-R)*30.);
+ float cr=smoothstep(.02,.0,length(e-R*vec2(.30,.25))-R*.20)+smoothstep(.02,.0,length(e+R*vec2(.38,.10))-R*.13)+smoothstep(.02,.0,length(e-R*vec2(-.05,-.48))-R*.16);c=mix(c,mo*(1.-.14*min(1.,cr))*(.9+.2*vn(e*40.)),smoothstep(.0025,-.0025,r-R));
+ for(int i=0;i<5;i++){float k=float(i),g=R*1.55+.155*k+.018*k*sin(a*(n+k)+k*2.1)+.012*sin(a*(n*2.+1.)-k);c=pLay(c,g-r,mix(lo,hi,(k+1.)/5.));}return c;}
+float pTri(float x){return abs(fract(x)-.5)*2.;}
+vec3 pCity(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);if(uReal.z<=0.)return homeSky(0,q,vec2(0.,.315));vec3 c=pMoon(q,vec2(0.,.315),.115,vec3(1.,.83,.52),vec3(.085,.125,.33),vec3(.010,.016,.062),5.);
+ for(int i=0;i<3;i++){float k=float(i),x=q.x*(15.-k*3.)+k*4.3,id=floor(x),f=fract(x),h=.115-.030*k+.075*h1(id+k*31.),g=h1(id*1.7+k)<.5?.026*(1.-pTri(x)*1.):.018*step(.3,f)*step(f,.7);vec3 b=mix(vec3(.050,.075,.20),vec3(.018,.028,.085),k*.5);c=pLay(c,q.y-h-g,b);vec2 w=vec2(f*5.,q.y*(58.-k*8.)),wi=floor(w);w=abs(fract(w)-.5);if(q.y<h-.012&&q.y>.0)c+=vec3(1.,.52,.16)*.50*step(max(w.x*1.2,w.y),.24)*step(.60,h2(wi+id*7.+k));}c*=pG(q);
+ // 하늘은 얇은 종이다. 뒤에서 손가락이 다가와 침 묻은 자리가 젖고, 폭 뚫린다. uPoke: 다가옴, 젖음, 뚫림, 빠짐
+ if(uPoke.x>0.){vec2 e=q-vec2(-.215,.225),e0=vec2(-e.x,e.y);e.y=-e.y;e=mat2(.94,.34,-.34,.94)*e;float w=vn(e*34.)*.5+vn(e*90.)*.3,r=length(e),fw=.052,y=max(0.,-e.y),tip=length(e+vec2(0.,fw))-fw,fg=min(tip,max(abs(e.x)-fw*(1.+.35*y),e.y+fw)),bl=mix(.16,.012,uPoke.x*uPoke.x);
+  float sd=smoothstep(bl,-bl*.35,fg)*uPoke.x*(1.-uPoke.w);c*=1.-.85*sd;c+=vec3(.55,.40,.22)*.10*uPoke.x*(1.-uPoke.w)*exp(-max(0.,fg)*9.);
+  float wt=smoothstep(.0,-.02,r-.104*uPoke.y-.016*w);c=mix(c,c*.45+vec3(.150,.112,.060),wt*.9);c+=vec3(.16,.13,.08)*exp(-abs(r-.104*uPoke.y-.016*w)*190.)*uPoke.y;
+  if(uPoke.z>0.){float a=atan(e.y,e.x),R=.080*uPoke.z*(1.+.20*sin(a*5.+1.)+.13*sin(a*9.)+.30*(w-.4)),k=r-R;vec3 nail=mix(vec3(.62,.36,.24),vec3(.80,.55,.42),smoothstep(.02,-.05,e.x+e.y*.4))*(1.-.4*smoothstep(.0,.05,abs(e.x)));vec3 in_=mix(vec3(1.,.90,.62),nail,(1.-uPoke.w)*smoothstep(.004,-.004,length(e+vec2(0.,.026))-.054));c=mix(c,in_,smoothstep(.002,-.002,k));c=mix(c,vec3(.72,.66,.54)*(.7+.6*w),smoothstep(.013,.009,k)*smoothstep(-.001,.001,k));
+   // 뚫린 구멍으로 바깥의 밝은 빛이 한 줄기 든다
+   float ray=smoothstep(.075,.0,abs(dot(e0,normalize(vec2(.80,-.60))))-.02-.10*max(0.,dot(e0,vec2(-.6,-.8))))*step(0.,dot(e0,vec2(-.6,-.8))-R*.4);c+=vec3(1.,.84,.52)*uPoke.w*(.34*ray*exp(-r*1.5)+.22*exp(-max(0.,k)*9.));}}
+ // 진짜 하늘이 달을 남기고 오려져 나간다: 바깥에서부터 종이가 된다
+ if(uReal.z<1.){vec2 e=q-vec2(0.,.315);float a=atan(e.y,e.x),R=mix(2.7,.09,sqrt(uReal.z)),k=length(e)-R*(1.+.07*sin(a*5.+1.)+.03*sin(a*11.));if(k<.02){vec3 h=homeSky(0,q,vec2(0.,.315))*(1.-.60*exp(min(0.,k)*16.));c=mix(h,mix(c,vec3(.62,.58,.50),smoothstep(.014,.008,k)),smoothstep(-.0015,.0015,k));}}return c;}
+const vec2 YM=vec2(0.,.315);const float YR=.115;   // 달은 여섯 세계에서 늘 이 자리다
+float pHump(float x){float f=fract(x)-.5;return sqrt(max(0.,.25-f*f))*2.;}
+/** 먹: 달은 칠하지 않고 둘레를 물들여 드러낸다 */
+vec3 yInk(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-YM;float r=length(e),w=fbm(vec3(q*vec2(1.6,2.6),uT*.015)),fi=.96+.07*vn(q*vec2(40.,220.))+.05*vn(q*120.);vec3 pap=mix(vec3(.43,.41,.365),vec3(.27,.265,.255),smoothstep(.1,.95,q.y));float ink=.62*smoothstep(.35,.75,w)*smoothstep(.0,.35,q.y)+.50*exp(-max(0.,r-YR)*9.)*(.6+.7*vn(e*9.));ink*=smoothstep(YR-.004,YR+.004,r);vec3 c=mix(pap,vec3(.050,.055,.072),clamp(ink,0.,.86));c=mix(c,vec3(.60,.575,.51),smoothstep(YR+.004,YR-.004,r)*(.85+.15*vn(e*30.)));
+ for(int i=0;i<4;i++){float k=float(i),x=q.x*(1.5+.45*k)+k*7.,h=.26-.062*k+.17*(fbm(vec3(x*1.6,k*3.,1.))-.45)+.022*vn(vec2(x*17.,k)),y=h-q.y,a=smoothstep(-.003,.004,y)*exp(-max(0.,y)*(11.-k*1.2))*(.42+.15*k)*(.65+.6*vn(vec2(x*23.+q.y*9.,q.y*46.)));c=mix(c,vec3(.032,.036,.050),clamp(a,0.,.92));c=mix(c,pap*1.02,smoothstep(.05,.16,y)*.34);}
+ vec2 z=(q-vec2(.235,.245))/.030;if(max(abs(z.x),abs(z.y))<1.){float k=gly(z*.5+.5,3.);c=mix(vec3(.52,.055,.030),pap,k*.9)*(.85+.25*vn(z*9.));}return c*fi;}
+/** 불: 달은 꺼지지 않는 숯이다 */
+vec3 yFire(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-YM;float r=length(e),s=fbm(vec3(q.x*2.2,q.y*2.4-uT*.10,uT*.04));vec3 c=mix(vec3(.36,.075,.020),vec3(.030,.012,.016),smoothstep(-.02,.55,q.y));c=mix(c,vec3(.085,.036,.030),smoothstep(.42,.75,s)*.75);c+=vec3(1.,.26,.04)*.16*exp(-max(0.,r-YR)*6.);
+ vec4 z=cells(e*26.+3.);float cr=smoothstep(.16,.0,z.y),heat=.45+.55*vn(e*9.+vec2(0.,uT*.25));vec3 m=mix(vec3(.17,.030,.012)*(.6+.8*z.z),vec3(1.,.42,.08),cr*heat)+vec3(.9,.20,.02)*.30*heat*smoothstep(YR,.0,r);c=mix(c,m,smoothstep(.003,-.003,r-YR-.004*vn(e*50.)));
+ for(int i=0;i<3;i++){float k=float(i),x=q.x*(9.-k*2.)+k*5.,h=.15-.040*k+.05*vn(vec2(x*.7,k))+.075*pow(vn(vec2(x*4.,uT*(.8+k*.2)+k)),1.6)*(1.+.4*vn(vec2(x*11.,uT*1.7)));float w=q.y-h;c=mix(c,mix(vec3(.40,.075,.016),vec3(.13,.024,.012),k*.5)+vec3(1.,.36,.06)*.22*smoothstep(-.05,.0,w),smoothstep(.022,-.012,w));}return c;}
+/** 협곡: 겹겹이 굽이친 벽 사이로 하늘이 실처럼 보인다. 벽은 canyon.js가 세우고, 여기서는 더 먼 데의 벽을 잇는다 */
+vec3 ySlot(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);float y=q.y,x=q.x-.10*sin(y*5.+.6)-.05*sin(y*13.),lit=.12+.62*smoothstep(-.05,.95,y)+.30*exp(-abs(x)*3.2)*smoothstep(-.05,.5,y),k=.0;vec3 c=vec3(0.);
+ for(int i=0;i<4;i++){float f=float(i),sd=mod(f,2.)<.5?-1.:1.,W=.030+.085*f+.050*sin(y*(6.+f*2.)+f*2.3)+.10*(1.-smoothstep(.0,.5,y))*(.3+.3*f);if(i==0)c=mix(vec3(.34,.56,.88),vec3(.98,.86,.68),smoothstep(.6,.0,y));float e=sd*x-W,h=y*22.+f*5.+2.2*sin(q.x*3.+f)+1.2*vn(vec2(q.x*5.,y*4.+f)),g=lit-.08*f+.24*exp(-max(0.,e)*16.);c=mix(c,slotRock(h,g),smoothstep(-.003,.003,e));}
+ return mix(c,vec3(.085,.045,.105),smoothstep(.10,-.05,y)*.6);}
+/** 유리: 달을 가운데 둔 장미창 */
+vec3 yGlass(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-YM;float r=length(e),a=atan(e.y,e.x)/6.28318,ly=r<YR?0.:r<.27?1.:r<.46?2.:r<.72?3.:4.,N=ly<1.?8.:ly<2.?16.:ly<3.?24.:ly<4.?32.:40.,x=a*N+ly*.5,i=floor(x),f=abs(fract(x)-.5),pt=(.5-f)/N*6.28318*r,rr=min(min(abs(r-YR),abs(r-.27)),min(abs(r-.46),abs(r-.72)));vec4 z=cells(vec2(x*.9,r*17.));float ld=min(min(pt,rr),ly>1.?z.y*.035:1.),w=fwidth(r)+.0008;vec3 k=pane(fract(ly*.23+h1(mod(i,N)*.5+ly*9.)*.35+z.z*.22));k*=(.30+.26*vn(q*46.))*(.9-.30*smoothstep(.2,1.1,r))+.10*uBeat;
+ if(ly<1.)k=vec3(.80,.76,.62)*(.72+.25*vn(e*60.));k+=vec3(.9,.8,.6)*.10*exp(-r*4.);if(r>.46){k=mix(vec3(.030,.030,.052),vec3(.052,.050,.080),vn(q*vec2(9.,30.)))+k*.07;ld=max(ld,.0045*step(ly,2.5));}k=mix(vec3(dot(k,vec3(.3,.5,.2)))*vec3(.62,.70,.80),k*1.12,smoothstep(.0,.10,uDye.y*1.9-r));return mix(k,vec3(.014,.014,.022),smoothstep(.0045+w,.0030,ld));}
+/** 책상 위: 달은 독서등이었다. 창밖에는 첫 장의 도시가 있다 */
+vec3 yDesk(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-YM;if(uReal.w>=1.)return homeSky(1,q,YM);float r=length(e),lp=exp(-r*2.6);vec3 c=vec3(.050,.026,.017)+vec3(.62,.31,.11)*.42*lp;
+ // 뒤쪽 서가
+ float x=q.x*24.,i=floor(x),sh=floor((q.y+.02)/.235),fy=fract((q.y+.02)/.235),h=.62+.26*h1(i+sh*17.);float bk=step(fy,h)*step(.07,fract(x))*step(-.05,q.y);float hb=h1(i*3.+sh);vec3 k=mix(vec3(.085,.030,.022),mix(vec3(.034,.036,.044),vec3(.075,.050,.020),step(.6,hb)),step(.35,hb));k+=vec3(.55,.36,.14)*.30*step(abs(fy-h*.8),.018);c=mix(c*.55,k*(.35+1.5*lp),bk);c=mix(c,vec3(.075,.036,.018)*(.5+2.*lp),step(.93,fy));
+ vec2 W=q-vec2(-.72,.44);if(abs(W.x)<.27&&abs(W.y)<.36){vec3 s=mix(vec3(.055,.085,.23),vec3(.012,.020,.075),smoothstep(-.3,.3,W.y))+stars(d,34.,.16,.10)*.6;float bx=W.x*26.,bh=-.20+.13*h1(floor(bx)+3.);if(W.y<bh)s=vec3(.016,.024,.070)+vec3(1.,.55,.18)*.42*step(abs(fract(bx*3.)-.5),.24)*step(abs(fract(W.y*46.)-.5),.24)*step(.55,h2(floor(vec2(bx*3.,W.y*46.))));float fr=min(min(abs(W.x),.27-abs(W.x)),min(abs(W.y-.05),.36-abs(W.y)));c=mix(vec3(.11,.055,.028),s,smoothstep(.010,.014,fr));}
+ // 등: 둥근 갓과 휜 목
+ float nk=abs(length(q-vec2(.30,.315))-.30);nk=q.y>.315+YR*.6&&q.x>-.0?nk:9.;float st=max(abs(q.x-.60)-.008,q.y-.315);float arm=min(nk-.008,st);c=mix(c,vec3(.36,.22,.085)*(.6+.6*lp),smoothstep(.002,-.002,arm));c+=vec3(1.,.66,.30)*.34*exp(-max(0.,r-YR)*7.);vec3 g=mix(vec3(1.,.80,.50),vec3(.92,.60,.28),smoothstep(.2,1.,r/YR))*.88;c=mix(c,g,smoothstep(.003,-.003,r-YR));
+ // 창으로 나간다: 아침이 든 창이 다가와 온 하늘이 된다
+ if(uReal.w>0.){float t=uReal.w,R=.02+3.4*t*t*t+.34*t;vec2 z=(q-vec2(0.,.27))/vec2(1.,1.12);float k=max(abs(z.x),abs(z.y))-R;if(k<.05){float ba=min(abs(z.x),abs(z.y-R*.12));vec3 fr=vec3(.20,.105,.050)*(.7+.5*vn(q*vec2(30.,6.)));vec3 h=homeSky(1,q,YM);h=mix(h,fr,smoothstep(.009+.012*R,.008+.012*R,ba)*smoothstep(.62,.40,R));c=mix(h,mix(fr,c,smoothstep(.030,.034,k)),smoothstep(-.001,.001,k));}else c+=vec3(.80,.60,.45)*.30*t*exp(-(k-.05)*3.);}return c;}
+`;
+// 막마다 앞 세계가 다음 세계에 먹힌다: 달에서 떨어진 먹이 번지고, 종이가 타들어 가고, 활자판이 내려와 찍고, 금이 가고, 책장이 넘어간다(뒷면에 줄글이 비친다)
+// 앞 하늘과 다음 하늘에 곱할 값(a, b)과 더할 값(o)만 정하고 하늘은 필요한 쪽만 한 번씩 그린다: sky1을 부르는 자리가 늘면 그만큼 느려진다
+const TURN = `vec3 turn(vec3 d,float az){int m=uSky.y;vec3 a=vec3(1.),b=vec3(0.),o=vec3(0.);if(uP>=1.){a=b;b=vec3(1.);}else if(uP>0.){vec2 q=vec2(mod(az-uLook.z+3.14159,6.28318)-3.14159,d.y),e=q-YM;float r=length(e),k,t,g;
+ if(m==1){k=uP*uP*3.6+.10*uP-r-.55*(fbm(vec3(q*3.2,1.))-.45)*(.3+r)-.10*smoothstep(.12,.5,r)*vn(vec2(atan(e.y,e.x)*9.,r*2.));t=smoothstep(0.,.05,k);g=exp(-abs(k-.02)*16.)*.92;a*=(1.-.75*exp(min(0.,k)*9.))*(1.-t)*(1.-g);b+=t*(1.-g);o=vec3(.014,.016,.024)*g;}
+ else if(m==2){k=uP*1.75-.25-fbm(vec3(q*vec2(1.7,2.1),7.))*1.15-.22*smoothstep(0.,1.2,q.y)-.08*vn(q*16.);b+=step(0.,k);a=step(k,0.)*smoothstep(0.,-.16,k)*mix(vec3(1.,.72,.45),vec3(1.),smoothstep(0.,-.35,k));o=vec3(1.,.36,.06)*.80*exp(-abs(k)*46.)+vec3(1.,.18,.02)*.20*exp(-abs(k)*11.);}
+ else if(m==3){float st=vn(vec2(q.x*70.,q.y*5.+uT*9.));t=clamp(uP*2.1-.75*vn(vec2(q.x*3.2,4.))-.20*vn(vec2(q.x*17.,2.)),0.,1.);k=q.y-mix(1.40,-.45,t*t)+.05*st;b+=step(0.,k);a*=step(k,0.)*(1.-.55*exp(min(0.,k)*6.));o=vec3(.78,.36,.12)*(.25+1.0*st)*exp(-abs(k)*9.)*step(t,.99);}   // 재가 모래가 되어 쏟아져 내린다
+ else if(m==4){vec4 z=cells(q*4.2+9.);k=uP*1.9-z.z*.75-r*.42;t=smoothstep(.0,.10,k);a*=1.-t;b+=t;o=vec3(.95,.95,1.)*(smoothstep(.030,.0,z.y)*smoothstep(-.45,-.05,k)*smoothstep(.55,.1,k)*.9+.35*exp(-abs(k-.05)*14.));}
+ else{t=1.-2.*uP;g=1.-t*t;float w=.02+.42*g;k=q.x-(.95*t+2.6*t*t*t+.30*(d.y-.2)*g);if(k>0.){a*=0.;b+=1.-.62*exp(-k*7.);}else if(k<-w)a*=1.-.45*exp((k+w)*9.);
+  else{a*=0.;float s=(k+w)/w,ro=floor(d.y*34.),ln=step(.34,fract(d.y*34.))*step(fract(d.y*34.),.62)*step(.12,s)*step(s,.90)*step(.24,h2(vec2(floor(s*(17.+5.*h1(ro))),ro)))*step(.12,fract(ro/7.));o=mix(vec3(.50,.45,.38),vec3(.22,.19,.18),ln*.7)*(.10+.62*pow(max(0.,sin(s*2.7+.25)),1.4))*pG(vec2(s,d.y));}}}
+ if(a.r>.002)o+=a*sky1(uSky.x,d,az);if(b.r>.002)o+=b*sky1(uSky.y,d,az);return o;}
+`;
+
+/** 굳은 모래의 띠: 크림, 주황, 붉은 결. 바닥과 소품(shell.js)도 함께 쓴다 */
+export const BANDS = `vec3 bands(float h){float w=min(1.,fwidth(h)*.9),a=.5+.5*sin(h*2.1+1.4*sin(h*.43)),b=.5+.5*sin(h*7.3+2.*sin(h*.9)),l=smoothstep(.80,.97,.5+.5*sin(h*13.7+sin(h*2.3)*2.));vec3 c=mix(vec3(.60,.185,.070),vec3(.84,.50,.27),a);c=mix(c,vec3(.44,.085,.050),smoothstep(.55,.95,b)*.75);c=mix(c,vec3(.92,.72,.50),l*.60);return mix(c,vec3(.68,.30,.145),w);}`;
+/** 뜨개코 하나하나: [높이, 코, 단]. 바닥과 소품(clock.js)도 함께 쓴다 */
+export const KNIT = `vec3 knit(vec2 p){float x=fract(p.x)-.5,y=p.y-abs(x)*1.2,k=(abs(x)-.25)/.25,f=fract(y)-.5,w=max(fwidth(p.x),fwidth(p.y));float h=sqrt(max(0.,1.-k*k))*(1.-.75*pow(abs(f)*2.,3.));h*=.86+.14*sin((f*2.+k*sign(x)*.8)*14.);return vec3(mix(h,.62,smoothstep(.25,.7,w)),floor(p.x),floor(y));}
+`;
+// 스르르 잠든 밤: 이불 언덕, 털실 저녁, 레몬이 지는 홍차 노을, 현이 떠는 밤, 머리 위의 도시, 민들레가 뜨는 아침
+const CLOCK = KNIT + HOMESKY + NORTH + `
+uniform float uDay;uniform vec4 uGate;uniform vec3 uEye;uniform vec2 uGo;uniform float uPull,uStill;
+/** 골짜기로 겹겹이 내려가는 능선: 먼 far에서 가까운 near로 */
+vec3 ridges(vec3 c,float y,float az,vec3 far,vec3 near){if(y>.10)return c;for(int i=0;i<4;i++){float f=float(i),h=.045-.058*f+(.050+.012*f)*(vn(vec2(az*(3.+f*1.7)+f*9.,f))+.45*vn(vec2(az*(9.+f*4.),f+5.))-.6);c=mix(c,mix(far,near,f/3.)*(.82+.30*smoothstep(-.07,.0,y-h)),smoothstep(.0022,-.0022,y-h));}return c;}
+/** 이불 언덕: 밤하늘에 별을 수놓고, 반쯤 감긴 눈 같은 달을 건다. 막이 바뀔 때 눈꺼풀이 내려왔다 올라가면 꿈속이다 */
+vec3 wBed(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);if(uReal.z<=0.)return homeSky(2,q,vec2(0.,.40));float z=uReal.z,o=uStill>.5?1.:1.-.62*exp(-pow((z-.20)*9.,2.))-exp(-pow((z-.62)*6.5,2.)),lid=q.x*q.x*.10;/* 한 번 버티고, 두 번째에 감긴다 */vec3 c;
+ if(uReal.z<.62)c=homeSky(2,q,vec2(0.,.40));
+ else{c=mix(vec3(.21,.25,.46),vec3(.030,.045,.150),smoothstep(-.02,.75,q.y));vec2 g=vec2(az,d.y)*15.,id=floor(g),f=fract(g)-.5;float n=h2(id),r=length(f),a=atan(f.y,f.x)+n*6.;float st=step(.80,n)*smoothstep(.030+fwidth(g.y),.0,min(abs(f.x*cos(n*9.)+f.y*sin(n*9.)),abs(f.x*sin(n*9.)-f.y*cos(n*9.))))*step(r,.16+.22*fract(n*37.));c+=vec3(1.,.86,.58)*st*(.55+.35*sin(uT*1.3+n*40.))*smoothstep(.02,.2,q.y);
+  // 능선은 겹겹의 이불이다. 가장자리를 따라 바늘땀이 간다
+  vec2 m=q-vec2(0.,.40);float R=.175,l=length(m)/R;c+=vec3(.55,.62,.85)*.22*exp(-max(0.,l-1.)*1.5);if(l<1.02){float z=sqrt(max(0.,1.-l*l)),cr=fbm(vec3(m/R*2.2+7.,3.));vec3 k=vec3(1.,.93,.76)*(.62+.45*cr)*(.55+.5*z);float y=m.y/R,sh=y+.10-.34*(1.-m.x*m.x/(R*R))+.10+.05*sin(uT*.6);k=mix(k,vec3(.20,.23,.40)*(.8+.5*z),smoothstep(-.012,.012,sh));k*=1.-.6*smoothstep(.030,.012,abs(sh))*step(abs(m.x),R*.86);for(int i=0;i<7;i++){float x=(float(i)-3.)*.235,yy=.34*(1.-x*x)-.20-.05*sin(uT*.6);vec2 e=m/R-vec2(x,yy),t=normalize(vec2(x*.8,-1.));float p=clamp(dot(e,t),0.,.15);k*=1.-.75*smoothstep(.022,.008,length(e-t*p));}c=mix(c,k,smoothstep(1.02,.99,l));}
+  if(q.y<.20)for(int i=0;i<3;i++){float k=float(i),h=.115-.050*k+.035*sin(az*(3.1+k*1.7)+k*2.)+.016*sin(az*(7.+k*3.)+k);float e=h-q.y;vec3 b=mix(vec3(.20,.25,.44),vec3(.10,.13,.27),k*.5);b*=.80+.55*smoothstep(.045,.0,e);float u=az*(46.-8.*k);b+=vec3(.75,.72,.62)*.40*smoothstep(.0016,.0,abs(e-.010))*step(.45,fract(u));c=mix(c,b,smoothstep(-.0012,.0012,e));}}
+ if(uReal.z<1.){float t=o*1.05-lid,b=o*.55-.12+lid,y=q.y-.22,s=max(y-t,-y-b);c=mix(c,vec3(.050,.036,.060),smoothstep(-.012,.004,s));c+=vec3(.9,.62,.45)*.16*exp(-abs(s)*60.)*step(.02,1.-o);}return c;}
+vec3 wWool(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);vec3 k=knit(vec2(az*34.,d.y*30.));float y=(k.z+.5)/30.,b=mod(k.z,9.);vec3 c=mix(vec3(.46,.21,.22),vec3(.19,.13,.31),smoothstep(-.02,.30,y));c=mix(c,vec3(.040,.055,.19),smoothstep(.26,.72,y));
+ float dots=step(b,.5)*step(1.5,mod(k.y,3.))+step(abs(b-3.),.5)*step(mod(k.y+3.,6.),.5);c=mix(c,vec3(.62,.50,.42),dots*.55*smoothstep(.75,.2,y));c*=(.30+.95*k.x)*(.86+.2*h2(k.yz));
+ // 실뭉치 달
+ vec2 m=q-vec2(.34,.40);float R=.150,r=length(m)/R;if(r<1.){vec3 n=vec3(m/R,sqrt(1.-r*r));float z=vn3(n*2.1+3.),x=z<.44?dot(n,vec3(.3,.9,.3)):z<.57?dot(n,vec3(.9,-.3,.3)):dot(n,vec3(-.5,.6,.62)),h=sqrt(max(0.,1.-pow(abs(fract(x*13.)-.5)*2.,2.)));c=vec3(.86,.68,.42)*(.18+.62*h)*(.35+.65*max(0.,dot(n,normalize(vec3(-.3,.5,.8)))));}
+ else c+=vec3(.8,.5,.35)*.16*exp(-(r-1.)*2.2);return c;}
+vec3 wTea(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);vec3 c=mix(vec3(.62,.30,.115),vec3(.36,.105,.085),smoothstep(.0,.34,q.y));c=mix(c,vec3(.085,.035,.075),smoothstep(.25,.85,q.y));
+ // 지는 해는 레몬 한 조각
+ vec2 m=q-vec2(0.,.15);float R=.215,r=length(m)/R,a=atan(m.y,m.x)/6.28318*10.+.25,w=fwidth(r)+.002,s=abs(fract(a)-.5)*2.;c+=vec3(1.,.62,.18)*.30*exp(-max(0.,r-1.)*1.9);
+ float seg=smoothstep(.90+w,.86-w,r)*smoothstep(.09,.14,r)*smoothstep(1.-.055/max(r,.1)-.03,1.-.055/max(r,.1)-.09,s),pulp=vn(vec2(floor(a)*7.+(fract(a)-.5)*16.*r,r*7.+floor(a)*3.));vec3 lem=mix(vec3(.80,.66,.32),mix(vec3(.78,.46,.05),vec3(.92,.66,.13),pulp),seg);lem=mix(lem,vec3(.84,.54,.05),smoothstep(.955-w,.965+w,r));c=mix(c,lem*.86,smoothstep(1.+w,1.-w,r));
+ float f=fbm(vec3(q.x*2.4+uT*.02,q.y*6.-uT*.05,uT*.03));c=mix(c,vec3(.74,.44,.26),smoothstep(.46,.80,f)*.42*smoothstep(.75,.1,q.y));return c;}
+vec3 wKeys(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);vec3 c=mix(vec3(.10,.17,.32),vec3(.010,.016,.060),smoothstep(-.02,.55,q.y));c+=stars(d,34.,.16,.10)*.55;
+ // 오로라는 떨리는 현이다
+ for(int i=0;i<2;i++){float f=float(i),x=q.x*(24.+f*13.)+f*3.+1.3*sin(q.y*3.+uT*.22+f*2.)+2.2*vn(vec2(q.x*2.,uT*.12+f)),n=floor(x),v=sin(q.y*(9.+4.*h1(n)))*sin(uT*(7.+5.*h1(n+3.)))*.10,l=abs(fract(x)-.5+v),w=fwidth(x),g=smoothstep(.05+w,.0,l),b=pow(vn(vec2(n*.21+f*7.,uT*.25)),1.6),y=smoothstep(.06,.22,q.y)*smoothstep(1.05,.25+.35*b,q.y);c+=mix(vec3(.12,.85,.60),vec3(.62,.24,.88),smoothstep(.18,.70,q.y+.12*f))*b*y*(.62*g+.15);}
+ return ridges(c,q.y,az,vec3(.10,.15,.28),vec3(.24,.31,.47));}
+vec3 wCity(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);vec3 c=mix(vec3(.34,.145,.30),vec3(.050,.045,.13),smoothstep(-.02,.42,abs(q.y)));
+ // 머리 위의 거리: 천장에 펼친 지도처럼 멀어진다
+ if(q.y>.10){vec2 g=d.xz/q.y*2.6-vec2(0.,uEye.z*.045),i=floor(g),f=abs(fract(g)-.5);float w=max(fwidth(g.x),fwidth(g.y)),k=smoothstep(.10,.34,q.y),st=smoothstep(.40,.44,max(f.x,f.y));vec3 b=vec3(.016,.018,.040)+mix(vec3(1.,.55,.2),vec3(.4,.7,1.),step(.7,h2(i)))*.22*step(.55,h2(floor(g*7.)))*(1.-st);float run=f.x>f.y?fract(g.y*1.5+uT*(h1(i.x)>.5?.5:-.5)):fract(g.x*1.5-uT*.5);b+=st*(vec3(.16,.07,.05)+mix(vec3(1.,.25,.12),vec3(1.,.85,.6),step(.5,h1(i.x+i.y)))*.6*smoothstep(.16,.0,abs(run-.5)));c=mix(c,mix(b,vec3(.07,.05,.09),smoothstep(.2,.8,w)),k);}
+ for(int l=0;l<2;l++){float f=float(l),x=az*(17.-5.*f)+f*4.,i=floor(x),u=fract(x),h=.50-(.12+.27*h1(i+f*31.))*(.75+.35*f),b=step(.05,u)*step(u,.95)*smoothstep(-.002,.002,q.y-h)*smoothstep(.62,.40,q.y);vec2 g=vec2(u*6.,q.y*95.),e=abs(fract(g)-.5);float on=step(.52,h2(floor(g)+i*3.))*step(e.x,.3)*step(e.y,.28);c=mix(c,mix(vec3(.10,.055,.13),vec3(.032,.028,.065),f)+vec3(1.,.62,.30)*on*(.20+.20*f),b);}return c;}
+vec3 wSeed(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y);vec3 c=mix(vec3(.66,.42,.29),vec3(.42,.36,.42),smoothstep(-.02,.30,q.y));c=mix(c,vec3(.17,.25,.42),smoothstep(.22,.85,q.y));if(uReal.w<1.)c+=vec3(.20,.12,.06)*smoothstep(.45,.75,fbm(vec3(q.x*1.6+uT*.01,q.y*5.,2.)))*smoothstep(.8,.2,q.y);
+ // 끝에서는 라벤더 밭의 아침 하늘이 된다. 해가 있던 자리부터 번진다
+ if(uReal.w>0.)c=mix(c,homeSky(3,q,vec2(0.,.27)),smoothstep(0.,.5,uReal.w*3.-length(q-vec2(0.,.27))));
+ // 해는 다 여문 민들레다. 끝에 다다르면 바람에 풀려 흩어진다
+ vec2 m=q-vec2(0.,.27);float go=smoothstep(5.45,5.98,uDay),r=length(m)/.20,a=atan(m.y,m.x);c+=(vec3(1.,.66,.34)*.34*exp(-r*1.15)+vec3(1.,.80,.50)*.30*smoothstep(.30,.0,r))*(1.-uReal.w);
+ for(int i=0;i<3;i++){float f=float(i),N=46.-f*11.,x=a/6.28318*N+f*.37,n=floor(x),id=h1(n+f*50.),L=(1.-.26*f)*(.95+.08*id),t=max(0.,go*1.7-id*.7),off=t*t*2.6;float aa=(fract(x)-.5)/N*6.28318+.22*t*sin(uT+id*20.),rr=r-off;float y=abs(aa)*r,w=fwidth(r)*.8+.002,stem=smoothstep(.006+w,.0,y)*step(.10,rr)*step(rr,L*.80)*.42,tq=(rr-L*.80)/(L*.20),fan=abs(fract((aa*r/(L*.20)/max(tq,.12)+.5)*4.)-.5),tuft=step(0.,tq)*step(tq,1.)*step(abs(aa*r),L*.13*tq+.01)*(.34+.45*smoothstep(.30,.05,fan));c+=vec3(1.,.90,.72)*(stem+tuft)*(.62-.12*f)*(1.-.75*smoothstep(.5,1.6,t));}
+ c=mix(c,vec3(.36,.22,.10),smoothstep(.115,.095,r)*(1.-.6*go)*(1.-uReal.w));
+ return ridges(c,q.y,az,mix(vec3(.50,.35,.30),vec3(.58,.46,.56),uReal.w),mix(vec3(.15,.17,.075),vec3(.30,.19,.46),uReal.w));}
+`;
+// 구멍: 그 안은 다음 하늘이고, 둘레의 하늘은 휘고 돌며 끌려 든다. 카메라가 지나는 순간 온 하늘이 다음 세계다
+const HOLES = `vec3 hole(vec3 d,float az){int i=int(uGo.x);vec3 m=vec3(1.),o=vec3(0.);   // 하늘은 맨 끝에서 한 번만 그린다
+ if(uGate.w>0.&&d.z<-.02){float D=uGate.z-uEye.z;vec2 q=uEye.xy+d.xy*D/d.z-uGate.xy;float r=length(q)/uGate.w;if(r<1.)i=int(uGo.y);
+ else{float k=exp(-(r-1.)*1.1)*(.35+.65*uPull)*(1.-.7*uStill),t=-1.9*k,c=cos(t),s=sin(t);q=mat2(c,s,-s,c)*q*(1.+.5*k);vec3 e=normalize(vec3(q+uGate.xy-uEye.xy,D));e.y=mix(e.y,abs(e.y),k);d=e;az=atan(e.x,-e.z);m*=1.-.45*k;o=vec3(1.,.80,.50)*(.20+.25*uPull)*exp(-(r-1.)*9.);}}
+ return sky1(i,d,az)*m+o;}
+`;
+
+// 파도 속으로: 하늘이 바뀔 때마다 물마루가 바깥에서 한 바퀴 감겨 들어온다
+const SHELL = BANDS + `
+uniform vec4 uReal;const vec2 SM=vec2(0.,.27);
+/** 4 나자레의 낮, 5 바두섬의 밤바다 */
+vec3 coast(int w,vec2 q){float y=q.y;vec3 c;
+ if(w==5){c=mix(vec3(.070,.115,.155),vec3(.012,.026,.070),smoothstep(0.,.34,y));c=mix(c,vec3(.004,.008,.030),smoothstep(.3,.95,y));vec3 D=normalize(vec3(sin(q.x),y,-cos(q.x)));c+=stars(D,46.,.30,.09)*.8*smoothstep(.0,.14,y)+stars(D,22.,.16,.11)*1.1*smoothstep(.02,.2,y);
+  // 은하수
+  vec2 g=mat2(.62,.78,-.78,.62)*(q-vec2(.05,.42));float n=fbm(vec3(g*vec2(2.2,5.),3.)),b=exp(-g.y*g.y*17.),dk=smoothstep(.42,.66,fbm(vec3(g*vec2(3.1,8.),9.)))*exp(-g.y*g.y*70.);c+=(vec3(.42,.46,.66)*.55*n+vec3(.70,.50,.42)*.30*exp(-g.y*g.y*60.)*n)*b*(1.-.85*dk)*smoothstep(.02,.20,y);
+  // 수평선 아래: 부서지는 데만 파랗게 빛나는 물
+  if(y<.004){float k=smoothstep(.70,.95,vn(vec2(q.x*9.+uT*.1,y*(260.+2000.*(y+.1))+uT*.5)))*smoothstep(.25,.7,vn(vec2(q.x*70.,y*300.+uT)));vec3 s=vec3(.006,.016,.030)+vec3(.02,.36,.95)*k*.62*smoothstep(-.10,-.006,y);c=mix(c,s,smoothstep(.0015,-.0015,y));}
+  float is=.016*smoothstep(.20,.0,abs(q.x+.62))+.012*smoothstep(.13,.0,abs(q.x-.80)),t=(is>.001?.010*vn(vec2(q.x*150.,2.))+.012*step(.86,vn(vec2(q.x*60.,7.))):0.);return mix(c,vec3(.006,.010,.016),smoothstep(.001,-.001,y-is-t)*step(-.001,y)*step(.001,is));}
+ vec2 sun=vec2(.62,.66);float r=length((q-sun)*vec2(1.,1.04));c=mix(vec3(.62,.72,.76),vec3(.25,.48,.72),smoothstep(0.,.26,y));c=mix(c,vec3(.070,.22,.55),smoothstep(.16,.85,y));c+=vec3(.5,.42,.30)*exp(-r*4.);
+ float cu=smoothstep(.50,.70,fbm(vec3(q.x*1.7+uT*.005+3.,y*5.,4.)));if(cu>.001)c=mix(c,mix(vec3(.60,.66,.72),vec3(.88,.87,.84),smoothstep(.40,.72,fbm(vec3(q.x*1.7+3.08,y*5.+.28,4.)))),cu*.80*smoothstep(.02,.12,y));
+ // 왼쪽은 마을 뒷산. 수평선 아래는 바다
+ float h=.008+.15*smoothstep(-.05,-.95,q.x)*(.7+.5*vn(vec2(q.x*4.,1.)))+.010*vn(vec2(q.x*40.,2.))*smoothstep(.0,-.2,q.x);c=mix(c,vec3(.34,.46,.54),smoothstep(.0015,-.0015,y-(q.x<0.?h:0.)));
+ if(y<.0){float gl=smoothstep(.70,.92,vn(vec2(q.x*70.,y*900.+uT*1.3)))*smoothstep(.34,.0,abs(q.x-sun.x));vec3 s=mix(vec3(.20,.40,.50)+gl*.275,vec3(.56,.66,.71),smoothstep(-.01,-.10,y)*.75);c=mix(c,s,smoothstep(.0,-.002,y)*smoothstep(-.10,-.02,q.x+.05));}return c;}
+/** 감겨 드는 물마루: 0보다 크면 새 하늘. 파도가 말리듯 한 바퀴 도는 동안 좁아진다 */
+float coilK(vec2 e,float z){return length(e)-2.15*pow(1.-z,1.35)*(1.-.44*fract(atan(e.y,e.x)/6.28318+z*1.3+.1));}
+vec3 lipCol(float s,float a){float n=vn(vec2(a*70.,s*2.-uT*1.5))*.6+vn(vec2(a*190.,s*4.+uT))*.4;vec3 c=mix(vec3(.010,.085,.110),vec3(.10,.44,.39),smoothstep(0.,.8,s))*(.6+.8*n);return mix(c,vec3(.68,.80,.81),smoothstep(.62,.90,s*.75+n*.45));}
+/** 파도 속: 하늘은 진짜 낮 하늘 그대로다. 덮치는 물은 wave.js의 진짜 모양이다 */
+vec3 xWave(vec3 d,float az){return coast(4,vec2(az-uLook.z,d.y));}
+vec3 xDeep(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-SM*vec2(1.,.1);float r=length(e);vec3 c=mix(vec3(.004,.034,.044),vec3(.002,.008,.024),smoothstep(-.02,.5,q.y));c+=stars(d,26.,.10,.12)*vec3(.25,.9,.8)*.45;
+ // 울림이 지나는 자리에서만 바위 결이 드러난다
+ float a=0.;for(int i=0;i<2;i++){float R=fract(uT*.21+.5*float(i))*1.9,k=r-R;a+=(exp(-pow(k*13.,2.))+.40*step(k,0.)*exp(k*3.4))*(1.-R/1.9);}
+ if(a>.01){float h=fbm(vec3(q*vec2(2.6,3.4),6.)),x=h*15.,g=fwidth(x),L=smoothstep(.09+g,.03,abs(fract(x)-.5));c+=mix(vec3(.05,.62,.58),vec3(.25,.35,.95),h*1.6-.3)*a*(L*.62+.07);}
+ return c;}
+vec3 xScent(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-SM*vec2(1.,.98);vec3 c=mix(vec3(.38,.20,.20),vec3(.13,.095,.155),smoothstep(-.02,.42,q.y));c=mix(c,vec3(.018,.050,.056),smoothstep(.30,.95,q.y));
+ // 향기의 띠
+ for(int i=0;i<4;i++){float f=float(i),x=q.x,Y=.10+.17*f+.10*sin(x*2.1+uT*.13+f*2.1)+.045*sin(x*5.3-uT*.19+f*1.3),W=.035+.060*vn(vec2(x*1.8-uT*.07,f*5.)),k=(q.y-Y)/W;if(abs(k)>2.6)continue;float s=vn(vec2(x*2.2-uT*.16+k*.25,k*3.+f*11.))*.65+vn(vec2(x*5.-uT*.24,k*8.+f*7.))*.35;c+=mix(mix(vec3(.80,.22,.36),vec3(.92,.50,.20),h1(f+2.)),vec3(.42,.25,.72),h1(f*3.+1.))*exp(-k*k*.9)*smoothstep(.22,.78,s)*.50;}
+ // 달 자리에 핀 꽃. 다섯 잎이 한쪽으로 겹쳐 감긴다
+ float r=length(e)/.235,a=atan(e.y,e.x)/6.28318+.02*sin(uT*.3);c+=vec3(.9,.45,.40)*.22*exp(-max(0.,r-.8)*2.2);if(r<1.25){vec3 b=c;for(int i=4;i>=0;i--){float f=float(i),p=fract(a-r*.13-f*.2+.5)-.5,x=p/.155,m=.98*sqrt(max(0.,1.-pow(abs(x),2.6))),k=r-m*(.94+.06*cos(x*3.));float w=fwidth(r)+.004;b*=1.-.36*exp(-max(0.,k)*20.)*step(abs(x),1.3);
+   vec3 P=mix(vec3(.92,.56,.10),vec3(.86,.72,.66),smoothstep(.10,.55,r));P=mix(P,vec3(.80,.34,.42),smoothstep(.52,1.0,r+.25*x*x));P*=(.58+.34*smoothstep(-1.,1.,x))*(.93+.07*sin(x*26.+r*4.));b=mix(b,P,smoothstep(w,-w,k)*step(abs(x),1.));}c=b;}
+ return c;}
+/** 돌이 된 파도: 새파란 사막 하늘 아래, 모래가 굳어 물결 그대로 돌이 되었다 */
+vec3 xStone(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-SM*vec2(1.,1.25);float y=q.y,r=length(e);vec3 c=mix(vec3(.72,.70,.66),vec3(.20,.46,.80),smoothstep(0.,.22,y));c=mix(c,vec3(.030,.140,.46),smoothstep(.14,.80,y));c+=vec3(1.,.82,.52)*(.34*exp(-r*5.)+.6*smoothstep(.060,.040,r));float wi=smoothstep(.52,.78,fbm(vec3(q.x*1.3+uT*.004,y*13.,3.)));c=mix(c,vec3(.86,.86,.86),wi*.45);
+ for(int i=0;i<4;i++){float f=float(i),x=az*(1.9+.8*f)+f*2.7,h=(.17-.040*f)*(.35+.9*pow(.5+.5*sin(x+.7*sin(x*.6+f)),1.6))-.050*f,k=y-h;if(k<.004){vec3 g=bands((h-y)*(30.-3.*f)+2.2*sin(az*(3.+f)+f*2.)+f*3.)*(.62+.55*smoothstep(.10,.0,h-y));c=mix(c,mix(vec3(.72,.52,.42),g,.50+.16*f),smoothstep(.0014,-.0014,k));}}return c;}
+vec3 xPull(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),n=SM+vec2(-.36,-.02),s=SM+vec2(.36,-.02),a=q-n,b=q-s;float ra=length(a),rb=length(b);vec3 c=mix(vec3(.27,.275,.30),vec3(.080,.085,.105),smoothstep(-.02,.75,q.y));
+ // 두 극 사이에 늘어선 쇳가루
+ float ps=(atan(a.y,a.x)-atan(b.y,b.x))/6.28318,ph=log(ra/rb),x=ps*46.,i=floor(x),w=fwidth(x),l=abs(fract(x)-.5),gr=vn(vec2(ph*17.+h1(mod(i,46.))*40.,mod(i,46.)*3.)),L=smoothstep(.40,.12,l+.22*(1.-gr))*smoothstep(.22,.55,gr)*smoothstep(1.1,.35,w);
+ c=mix(c,mix(vec3(.028,.030,.038),vec3(.50,.52,.56),step(.86,gr)*.7),L*.82*smoothstep(-.02,.10,q.y));c+=vec3(.85,.10,.05)*.40*exp(-ra*5.5)+vec3(.06,.22,.85)*.45*exp(-rb*5.5);
+ for(int j=0;j<2;j++){vec2 e=j==0?a:b;float r=length(e)/.105;if(r<1.){float z=sqrt(1.-r*r);vec3 N=vec3(e/.105,z),A=j==0?vec3(.62,.050,.035):vec3(.035,.12,.52);float h=dot(N,normalize(vec3(j==0?.6:-.6,.55,.6)));vec3 g=A*(.16+.75*max(0.,h))+vec3(.9,.92,1.)*.55*pow(max(0.,h),26.)+mix(A,vec3(.5),.4)*.55*pow(1.-z,2.5);c=mix(c,g,smoothstep(1.,.97,r));}}
+ return c;}
+vec3 xFloat(vec3 d,float az){vec2 q=vec2(az-uLook.z,d.y),e=q-SM;float r=length(e),A=atan(e.y,e.x)/6.28318,k=-1.,w=0.;
+ // 끝: 물 위로 나온다. 가운데에서 노을 바다가 열린다
+ if(uReal.w>=1.)return coast(5,q);if(uReal.w>0.){w=.020+.05*(1.-uReal.w);k=2.3*pow(uReal.w,1.5)*(1.-.40*fract(A+uReal.w*1.2+.1))-r;if(k>w)return coast(5,q)*(1.-.45*exp(-(k-w)*10.));if(k>0.)return lipCol(1.-k/w,A);}
+ vec3 c=mix(vec3(.20,.18,.33),vec3(.022,.028,.090),smoothstep(-.03,.46,q.y));c+=stars(d,36.,.20,.09)*.75;
+ // 은하도 감긴다
+ vec2 g=mat2(.94,.34,-.34,.94)*e*vec2(1.,1.75);float R=length(g)+.004,B=atan(g.y,g.x)/6.28318,f=fract(2.*(B-log(R)*.52)+uT*.012),arm=exp(-pow((f-.5)*3.4,2.)),u=vn(g*26.+3.)*.55+vn(g*61.)*.45;c+=(mix(vec3(1.,.78,.56),mix(vec3(.45,.55,1.),vec3(.95,.45,.62),smoothstep(.45,.75,vn(g*9.+5.))),smoothstep(.02,.24,R))*arm*(.30+.85*u)*exp(-R*4.6)+vec3(1.,.80,.60)*.62*exp(-R*R*480.)+vec3(.9,.7,.6)*.22*exp(-R*9.));
+ if(k>-.5&&uReal.w>0.)c*=1.-.55*exp(k*9.);return c;}
+`;
+// 한 바퀴 감기: 새 하늘이 바깥에서 감겨 들며 지금 하늘을 가운데 구멍만큼만 남긴다. sky1은 한 자리에서만 부른다
+const COIL = `vec3 coil(vec3 d,float az){int i=uSky.x;vec3 m=vec3(1.);if(uP>=1.)i=uSky.y;else if(uP>0.){vec2 e=vec2(mod(az-uLook.z+3.14159,6.28318)-3.14159,d.y)-SM;float z=uP*uP*(3.-2.*uP),k=coilK(e,z),w=.012+.07*(1.-z);if(k<0.)m*=1.-.62*exp(k*11.);else if(k<w)return lipCol(k/w,atan(e.y,e.x)/6.28318);else{i=uSky.y;m*=1.-.55*exp(-(k-w)*9.);}}return sky1(i,d,az)*m;}
+`;
+
 const TAIL = `
 // 0 소실점에서 고리로 열림(z축) · 1 기운 블라인드 · 2 조각 · 3 번짐 · 4 가로 칼날. 돌려주는 값: 얼마나 열렸나, 테두리 빛
 vec2 cut(int m,vec3 d,float az,float p){if(p<=0.)return vec2(0.);if(p>=1.)return vec2(1.,0.);float a,e;
@@ -477,5 +677,7 @@ vec3 skyAll(vec3 d){float az=atan(d.x,-d.z);vec2 k=cut(uCut.x,d,az,uP);vec3 c=k.
   return c+vec3(.75,.92,1.)*k.y*1.5;}
 `;
 /** 스테이지 k의 하늘 셰이더. 막의 sky 번호는 아래 목록의 차례다 */
-const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]], [DAWN, ["sPre", "sWood", "sMist", "sRise", "sCoast", "sLeaf", "sPeak", "sReed"]], [CANVAS, ["sHaze", "sRhone", "sCypress", "sDance", "sSwirl", "sField"]], [STORM, ["sHill", "sHill", "sMars", "sToy", "sToy", "sClear"]], [SALT, ["sPark", "sDeep", "sPolar", "sPolar", "sPolar", "sPolar"]]];
-export const skyGLSL = (k) => HEAD + SETS[k][0] + `vec3 sky1(int i,vec3 d,float az){${SETS[k][1].map((f, i, all) => (i < all.length - 1 ? `if(i==${i})` : "") + `return ${f}(d,az);`).join("")}}\n` + (k === 5 ? TAIL.replace("vec3 skyAll(vec3 d){", "vec3 skyAll(vec3 d){if(uCut.x==10&&uP>0.&&uP<1.)return clouds(d,atan(d.x,-d.z));") : TAIL);
+const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]], [DAWN, ["sPre", "sWood", "sMist", "sRise", "sCoast", "sLeaf", "sPeak", "sReed"]], [CANVAS, ["sHaze", "sRhone", "sCypress", "sDance", "sSwirl", "sField"]], [STORM, ["sHill", "sHill", "sMars", "sToy", "sToy", "sClear"]], [SALT, ["sPark", "sDeep", "sPolar", "sPolar", "sPolar", "sPolar"]], [PAPER, ["pCity", "yInk", "yFire", "ySlot", "yGlass", "yDesk"]], [CLOCK, ["wBed", "wWool", "wTea", "wKeys", "wCity", "wSeed"]], [SHELL, ["xWave", "xDeep", "xScent", "xStone", "xPull", "xFloat"]]];
+/** 스테이지만의 하늘 전환: [부르는 줄, 그 함수] */
+const OVER = { 5: ["if(uCut.x==10&&uP>0.&&uP<1.)return clouds(d,atan(d.x,-d.z));", ""], 7: ["return turn(d,atan(d.x,-d.z));", TURN], 8: ["return hole(d,atan(d.x,-d.z));", HOLES], 9: ["return coil(d,atan(d.x,-d.z));", COIL] };
+export const skyGLSL = (k) => HEAD + SETS[k][0] + `vec3 sky1(int i,vec3 d,float az){${SETS[k][1].map((f, i, all) => (i < all.length - 1 ? `if(i==${i})` : "") + `return ${f}(d,az);`).join("")}}\n` + (OVER[k] ? TAIL.replace("vec3 skyAll(vec3 d){", OVER[k][1] + "vec3 skyAll(vec3 d){" + OVER[k][0]) : TAIL);

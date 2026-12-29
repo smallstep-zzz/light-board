@@ -97,7 +97,7 @@ export function step(p, L, input, dt) {
   while (p.oi < L.orbs.length && L.orbs[p.oi].s < p.s - 3) p.oi++;
   for (let i = p.oi; i < L.orbs.length && L.orbs[i].s < p.s + 1.7 / wide; i++) {
     const o = L.orbs[i]; if (o.taken || o.s < s0 - 1.7 / wide) continue;
-    if (Math.abs(o.u - p.u) < 1.15 + pull && Math.abs(o.h - .7 - p.h) < (o.tall ? 2.6 : 1.5) + pull * 2) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + half(p)); p.light += .022 * half(p); p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
+    if (Math.abs(o.u - p.u) < 1.15 + pull && Math.abs(o.h - .7 - p.h) < (o.tall ? 3.2 : 1.5) + pull * 2) { o.taken = true; p.got++; p.gauge = Math.min(FILL, p.gauge + half(p)); p.light += .022 * half(p); p.score += o.line ? 30 : 10; p.ev.push({ e: "orb", o });
       if (o.line && ++o.line.got === o.line.need) { p.gold++; p.boost = Math.max(p.boost, .8); p.light += .15; p.ev.push({ e: "line" }); trick(p, 500); } }   // 금빛 길을 다섯에 넷 먹으면
   }
   while (p.ii < L.items.length && L.items[p.ii].s < p.s - 3) p.ii++;

@@ -80,7 +80,7 @@ export function tricks(L, seed, mix, calmAt) {
   const r = rng(seed + 777), P = L.path; L.rails = []; L.spots = [];
   for (const o of L.things) {
     if (o.kind === "barrier" && r() < mix.bump) o.kind = "bump";
-    if (o.kind !== "ramp") continue; o.kind = mix.ramps[Math.floor(r() * mix.ramps.length)];
+    if (o.kind !== "ramp" || o.scene) continue; o.kind = mix.ramps[Math.floor(r() * mix.ramps.length)];
   }
   for (let i = 1; i < P.length - 2; i++) {
     const a = P[i], b = P[i + 1], m = (a.s + b.s) / 2, x = r(), y = r(), z = r(); if (a.s < L.from + 150 || calmAt(a.s) || calmAt(m) || calmAt(b.s) || b.s - a.s > 90) continue;
@@ -100,6 +100,17 @@ export function along(path, s) { const i = Math.max(1, path.findIndex((q) => q.s
 const SLOPE = [.16, .21], FAST = [47, 56], SLOW = 28, LOW = 15, GAP = 6.2;   // [쉬움, 어려움]: 1m 가는 동안 옆으로 옮길 만한 폭, 넉넉히 잡은 빠르기. LOW 뛰어넘는 앞뒤, GAP 아이템 사이(m)
 /** 점프대를 떠나 x(m) 갔을 때의 높이, 땅에 닿을 때까지의 거리 */
 const lift = (k, v) => Math.max(k.up[1], Math.min(k.up[2], v * k.up[0])), high = (k, v, x) => Math.max(0, 1.17 * k.k + lift(k, v) * (x / v) - 10 * (x / v) ** 2), land = (k, v) => v * (lift(k, v) + Math.sqrt(lift(k, v) ** 2 + 47 * k.k)) / 20;
+/** 장면이 바뀌는 자리(scenes)마다, 화면의 100km/h로 뛰면 바로 거기에 내려앉는 점프대를 놓는다. 앞뒤의 다른 것은 치운다. 출발 직후에는 아직 그 빠르기가 나지 않아 그때의 빠르기로 잰다 */
+const JUMP = 100 / 2.1, EARLY = 28;
+export function doors(L, seed, scenes, mix) {
+  const r = rng(seed + 333), kinds = mix.ramps.filter((k) => k !== "long");
+  for (const S of scenes) {
+    const kind = kinds[Math.floor(r() * kinds.length)] || "ramp"; let s = S; for (let d = land(KIND[kind], S < 200 ? EARLY : JUMP) + KIND[kind].len; d > 0; d--) s -= Math.min(1, d) / Math.sqrt(1 + slopeX(s) ** 2 + slopeY(s) ** 2);
+    const now = along(L.path, s), side = L.path.reduce((a, q) => (q.s < s ? a * .85 + q.u : a), 0), u = [...LANES].sort((a, b) => Math.abs(a - now) - Math.abs(b - now)).slice(0, 2).sort((a, b) => a * side - b * side)[0];   // 가까운 두 칸 가운데 요즘 덜 머문 쪽
+    L.things = L.things.filter((o) => o.s < s - (KIND[o.kind].len ? 90 : 26) || o.s > S + 22); L.path = L.path.filter((q) => q.s < s - 26 || q.s > S + 12);
+    L.things.push({ s, u, kind, scene: S }); L.path.push({ s, u }); L.things.sort((a, b) => a.s - b.s); L.path.sort((a, b) => a.s - b.s);
+  }
+}
 /** 다 먹을 수 있는 한 줄기 동선. 지나갈 선을 먼저 긋고 아이템은 모두 그 선 위에 놓는다. 그래서 하나를 먹으려고 다른 것을 포기할 일이 없다.
  *  쉬움: 완만한 선에 동그란 빛. 어려움: 칸을 크게 넘나들고 막대를 뛰어넘는 선에 다이아몬드. 번개는 둘 다 선 위의 빛 하나와 바꿔 놓는다.
  *  room(s): 굽은 길이 밀어내고도 남는 옆 힘 0..1 */
@@ -113,11 +124,14 @@ export function route(L, seed, hard, mix, room) {
       const end = kind === "ramp" ? o.s - 7 : kind === "hop" ? o.s - LOW - 1 : q.s - 4, need = 1.5 * Math.abs(lane - u) / (slope * Math.min(room(free), room((free + end) / 2), room(end)));
       return { u: lane, o, kind, end, ok: kind !== "bad" && end - free >= need };
     };
-    let to; if (q.rail) { to = way(q.u); if (!to.ok || (hard && r() > .7) || L.things.some((o) => KIND[o.kind].len && o.s > q.s && o.s < q.s + q.rail.len + 24)) continue; }   // 난간에서 튀어 내리는 자리에 점프대가 있으면 넘어가 버린다
-    else if (!hard) { to = way(q.u); if (!to.ok) to = way(u); if (!to.ok) continue; }
+    // 점프대와 난간은 늘 선 위에 있다. 옆으로 옮겨 갈 틈이 없거나 한쪽에 너무 머물렀으면, 갈 수 있는 칸으로 그것을 데려온다
+    const lean = (c) => Math.abs(tilt) > 3 && c * tilt > 0, bring = (o) => { const was = o.u, rest = L.things; for (const c of [u, u * .67, u * .33, ...LANES].sort((a, b) => a * tilt - b * tilt || Math.abs(a - u) - Math.abs(b - u))) { o.u = c; L.things = rest.filter((t) => t === o || Math.abs(t.s - q.s) > 5 || Math.abs(t.u - c) > KIND[t.kind].w / 2 + 1.8); const w = way(c); if (w.ok) return w; } o.u = was; L.things = rest; return way(was); }, jump = !q.rail && L.things.find((o) => KIND[o.kind].len && Math.abs(o.s - q.s) < 5);
+    let to; if (jump) { to = way(jump.u); if (!to.ok || lean(to.u)) to = bring(jump); if (!to.ok) continue; }
+    else if (q.rail) { to = way(q.u); if (!to.ok || lean(to.u)) { to = bring(q.rail); q.u = q.rail.u; } if (!to.ok || (hard && r() > .7) || L.things.some((o) => KIND[o.kind].len && o.s > q.s && o.s < q.s + q.rail.len + 24)) continue; }   // 난간에서 튀어 내리는 자리에 점프대가 있으면 넘어가 버린다
+    else if (!hard) { to = way(q.u); if (!to.ok || lean(to.u)) to = LANES.map(way).filter((c) => c.ok && c.kind === "flat" && c.u * tilt < 0)[0] || (to.ok ? to : way(u)); if (!to.ok) continue; }
     else {
-      const all = LANES.map(way).filter((c) => c.ok), of = (k) => all.filter((c) => c.kind === k), ramp = of("ramp"), hop = of("hop"), side = of("flat").filter((c) => Math.abs(c.u - u) > .1), back = side.filter((c) => c.u * tilt < 0), move = Math.abs(tilt) > 6 && back.length ? back : side; if (!all.length) continue;
-      const some = ramp.length && r() < .8 ? ramp : hop.length && r() < mix.over ? hop : move.length ? move : all; to = some[Math.floor(r() * some.length)];
+      const all = LANES.map(way).filter((c) => c.ok), of = (k) => all.filter((c) => c.kind === k), hop = of("hop"), side = of("flat").filter((c) => Math.abs(c.u - u) > .1), back = side.filter((c) => c.u * tilt < 0), move = Math.abs(tilt) > 3 && back.length ? back : side; if (!all.length) continue;
+      const some = hop.length && !(back.length && lean(hop[0].u)) && r() < mix.over ? hop : move.length ? move : all; to = some[Math.floor(r() * some.length)];
     }
     const w = to.end - free, still = Math.abs(to.u - u) < .1, x = r();
     if (w > 0) {
@@ -137,18 +151,18 @@ export function route(L, seed, hard, mix, room) {
   L.path = path; L.hops = hops;
   // 선을 막는 것은 치운다
   const at = (s) => along(path, s), flying = (s) => air.some((a) => s > a.o.s - 3 && s < a.end), rail = (s) => L.rails.find((q) => used.has(q) && s > q.s - 2 && s < q.s + q.len + 2), hop = (s) => hops.find((h) => Math.abs(s - h) < LOW);
-  L.things = L.things.filter((o) => used.has(o) || Math.abs(at(o.s) - o.u) > KIND[o.kind].w / 2 + 1);
-  L.rails = L.rails.filter((q) => { if (used.has(q)) return true; for (let s = q.s - 4; s < q.s + q.len + 2; s += 2) if (Math.abs(at(s) - q.u) < 1.8) return false; return true; });
+  L.things = L.things.filter((o) => used.has(o) || !KIND[o.kind].len && Math.abs(at(o.s) - o.u) > KIND[o.kind].w / 2 + 1);
+  L.rails = L.rails.filter((q) => used.has(q));
   let pads = 0; L.spots = L.spots.filter((o) => { if (o.kind === "slick") return Math.abs(at(o.s) - o.u) > 2.9; o.u = at(o.s); return !flying(o.s) && !rail(o.s) && !hop(o.s) && (hard || pads++ % 2 === 0); });   // 쉬움에서는 발판도, 길의 번개도 절반만
   L.orbs = []; L.items = []; L.lines = [];
   let next = L.from + 70 + r() * 60;
-  for (let s = L.from + 25; s < L.len - 12; s += GAP) {
+  for (let s = L.from + 25; s < L.len - 12; s += GAP / stretch(s)) {
     if (flying(s)) continue; const h = hop(s), on = rail(s);
     if (s > next && h === undefined && !on) { L.items.push({ s, u: at(s), h: .9 }); next = s + (290 + r() * 110) * (hard ? 1 : 2); continue; }
     L.orbs.push({ s, u: at(s), h: h !== undefined ? .7 + 1.7 * (1 - ((s - h) / LOW) ** 2) : on ? 1.25 : .7 });
   }
-  // 점프대 위: 느릴 때와 빠를 때 나는 높이의 가운데에 놓고, 위아래로 넉넉히 먹힌다(tall)
-  for (const { o } of air) for (let x = 2; x < 23; x += 4.2) L.orbs.push({ s: o.s + (2.6 + x) / stretch(o.s), u: o.u, h: .7 + (high(KIND[o.kind], SLOW, x) + high(KIND[o.kind], fast, x)) / 2, tall: true });
+  // 점프대를 타고 올라 날다가 내려앉을 때까지 흐름이 끊기지 않는다. 느릴 때와 빠를 때 나는 높이의 가운데에 놓고, 위아래로 넉넉히 먹힌다(tall)
+  for (const { o, end } of air) for (let x = -2.6, s = o.s; s < end - 1; x += 5.2, s += 5.2 / stretch(s)) L.orbs.push({ s, u: o.u, h: .7 + (x < 0 ? .5 * KIND[o.kind].k : (high(KIND[o.kind], SLOW, x) + high(KIND[o.kind], fast, x)) / 2), tall: true });
   L.orbs.sort((a, b) => a.s - b.s);
   // 어려움: 다이아몬드 서른 개쯤이 금빛 길 하나. 다섯에 넷을 먹으면 큰 상이 있다
   if (hard) for (let i = 0, n = Math.round(L.orbs.length / 30); i < n; i++) { const own = L.orbs.slice(Math.round(i * L.orbs.length / n), Math.round((i + 1) * L.orbs.length / n)), line = { got: 0, n: own.length, need: Math.ceil(own.length * .8) }; for (const q of own) q.line = line; L.lines.push(line); }

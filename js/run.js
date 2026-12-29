@@ -1,9 +1,9 @@
 // 한 판을 게임과 서버가 똑같이 돌리는 곳. 게임은 조작 기록만 보내고, 서버는 replay로 시간을 직접 잰다.
 // 이 파일이나 track.js, play.js, acts.js의 바람을 고치면 RULES를 올리고 서버도 다시 올린다.
-import { KIND, actAt, bend, bendy, edge, layout, route, sin, stretch, tricks, ACT } from "./track.js";
+import { KIND, actAt, bend, bendy, doors, edge, layout, route, sin, stretch, tricks, ACT } from "./track.js";
 import { drift, start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 8;
+export const RULES = 9;
 const FRAME = 4, MAXT = 600;
 
 /** hard: 어려움(바깥으로 밀림, 다이아몬드), 아니면 쉬움(길을 따라감, 동그란 빛) */
@@ -17,6 +17,8 @@ export function course(seed, stage, hard = false) {
   if (few) L.things = L.things.filter((o) => { const n = few[actAt(o.s)], i = L.path.findIndex((q) => Math.abs(q.s - o.s) < 4); return !n || o.kind === "ramp" || (i % n === 0 && !seen.has(i) && !!seen.add(i)); });
   // 못 타는 사람도 풍경을 즐기게 장애물을 절반으로: 한 줄 걸러 줄째로 비워 숨 돌릴 자리를 만든다. 점프대는 남긴다
   let row = -1, at = -99; L.things = L.things.filter((o) => { if (KIND[o.kind].len) return true; if (o.s - at > 8) { row++; at = o.s; } return row % 2 === 0; });
+  // 장면은 점프대에서 내려앉는 순간에 바뀐다. scenes를 적지 않은 스테이지는 막이 바뀌는 자리마다
+  doors(L, seed, STAGES[stage].scenes || acts.slice(1).map((_, i) => edge(i + 1)), STAGES[stage].mix);
   const sharp = (s) => !!L.pull && Math.abs(bend(s)) / stretch(s) ** 3 >= .006, door = (s) => { const l = s - edge(actAt(s)); return l < 30 || l > ACT - 25; };
   tricks(L, seed, STAGES[stage].mix, (s) => s > L.len - 80 || sharp(s) || sharp(s + 25) || sharp(s + 50) || door(s) || !!clear?.some((c) => Math.abs(s - c) < 30));
   L.hard = hard; route(L, seed, hard, STAGES[stage].mix, (s) => (hard ? 1 - Math.abs(drift({ s, v: 40 })) / 12.5 : 1));
