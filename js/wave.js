@@ -7,7 +7,7 @@ const FROM = 132, TO = 600;   // 파도가 있는 길(m). 480m에서 물속으�
 const SHAPE = `const float A0=-.96;
 /** s에서 얼마나 말렸나. 멀수록 더 말린다 */
 float curl(float s){return smoothstep(130.,225.,s);}
-float sweep(float s,float g){return mix(.30,4.25,g)+1.3*smoothstep(440.,560.,s)+g*(.16*sin(s*.09-uT*1.1)+.22*(n1(s*.21+uT*.35)-.5));}
+float sweep(float s,float g){return mix(.30,4.25,g)+1.3*smoothstep(440.,560.,s)+g*(.16*sin(s*.09-uT*1.1)+.22*(n1(s*.21+uT*.35)-.5)+.55*(n1(s*.055-uT*.16+4.)-.5));}
 vec2 face(float s,float g,float a){float R=1.+g*(.035*sin(s*.10-uT*1.3+a*1.4)+.020*sin(s*.23+uT*1.9-a*2.));vec2 r=mix(vec2(9.,3.),vec2(15.5,11.8),g)*R*(1.-.93*smoothstep(505.,600.,s));return mix(vec2(25.,-3.4),vec2(1.6,4.6),g)+r*vec2(cos(a),sin(a));}
 vec3 lay(float s,vec2 q){float k=slopeX(s),l=sqrt(1.+k*k);return vec3(roadX(s)+q.x/l,roadY(s)+q.y,-s+q.x*k/l);}`;
 
@@ -20,7 +20,7 @@ void main(){float s=mix(${FROM}.,${TO}.,position.x),t=position.y,G=curl(s),S=swe
 float grain(vec2 p){return vn(p*vec2(.85,.15))*.45+vn(p*vec2(2.3,.34)+7.)*.33+vn(p*vec2(6.1,.8)+3.)*.22;}
 void main(){setW(-vP.z);float s=vW.x,t=vW.y,l=vW.z-uT*8.5,d=length(cameraPosition-vP),nr=exp(-d*.012);vec3 v=(cameraPosition-vP)/d,n=normalize(vN);
  // 끝자락은 물방울로 부서진다
- float rag=vn(vec2(s*.9,uT*1.7))*.05+vn(vec2(s*3.1,uT*3.))*.04;if(t>1.-rag*1.1)discard;
+ float rag=.13*smoothstep(.35,.8,vn(vec2(s*.11-uT*.25,2.)))+vn(vec2(s*.9,uT*1.7))*.05+vn(vec2(s*3.1,uT*3.))*.04;if(t>1.-rag*1.1)discard;
  vec2 p=vec2(s+.9*vn(vec2(s*.3,l*.12)),l);float h=grain(p),hx=grain(p+vec2(.12,0.))-h,hy=grain(p+vec2(0.,.5))-h;vec3 al=normalize(cross(n,vec3(0.,0.,1.))+1e-4);n=normalize(n+(vec3(0.,0.,1.)*hx*1.9+al*hy*1.1)*(.25+.75*nr));
  vec3 sun=normalize(vec3(.55,.52,-.66));float thin=smoothstep(.12,.90,t),k=exp(-(1.-thin)*3.1);
  // 비쳐 드는 빛: 푸른 밑바닥에서 옥빛 물마루까지. 해 쪽은 노란 기가 돈다

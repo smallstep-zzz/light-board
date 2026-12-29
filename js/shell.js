@@ -56,13 +56,13 @@ void main(){setW(vS);vec3 n=normalize(vN),v=normalize(cameraPosition-vP),L=norma
  else if(R==3)c=A*(.75+.35*uBeat)*(.6+.6*nv);
  else if(R==4){vec3 q=refract(-v,n,.75);q.y=-q.y*.9+.12;c=env(q,1.2)*vec3(.72,.92,1.)*1.05+studio(rf,L)*(.06+.85*fr)+vec3(.10,.22,.34)*pow(1.-nv,1.5);c+=vec3(1.)*.8*smoothstep(.965,.985,dot(n,normalize(v*.6+vec3(-.45,.65,0.))));}
  else c=A*E;
- c+=boardLight(vP,n)*(A*1.0+.02);gl_FragColor=vec4(fogged(c,vP,0.),1.);}`;
+ c+=boardLight(vP,n)*(A*1.0+.02);gl_FragColor=vec4(hour(fogged(c,vP,0.)),1.);}`;
 
 const ball = (r, x = 0, y = 0, z = 0, k = [1, 1, 1], n = 24) => new T.SphereGeometry(r, n, Math.round(n * .7)).scale(...k).translate(x, y, z);
 const lathe = (pts, n = 32) => new T.LatheGeometry(pts.map((p) => new T.Vector2(...p)), n);
 const grid = (N, M, f) => { const P = [], Q = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { P.push(...f(i / N, j / M)); Q.push(i / N, j / M); if (i < N && j < M) { const p = i * (M + 1) + j; I.push(p, p + 1, p + M + 1, p + 1, p + M + 2, p + M + 1); } } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(Q, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
 export function buildShell(world, calm, home) {
-  const { inst, put, free, kinds, set, scene } = world; Object.assign(U, { uStill: U.uStill ?? { value: calm ? 1 : 0 }, uCur: U.uCur ?? { value: 0 }, uWorld: U.uWorld ?? { value: 0 }, uEye: U.uEye ?? { value: new T.Vector3() } });
+  const { inst, put, free, kinds, set, scene } = world; Object.assign(U, { uHour: { value: 0 }, uStill: U.uStill ?? { value: calm ? 1 : 0 }, uCur: U.uCur ?? { value: 0 }, uWorld: U.uWorld ?? { value: 0 }, uEye: U.uEye ?? { value: new T.Vector3() } });
   const kind = (n, parts, count, d = {}) => { kinds[n] = inst(parts.isBufferGeometry ? parts : weld(parts), count, mat(VS, FS, { side: T.DoubleSide, defines: d })); free.push(n); }, own = (n, g, count, vs, fs, o) => { kinds[n] = inst(g, count, mat(vs, fs, o)); free.push(n); };
   const SAND = [.56, .40, .29], MILK = [.60, .52, .46];
 
@@ -150,7 +150,7 @@ export function buildShell(world, calm, home) {
      vec2 du=vU-uPS.yx;c*=1.-.60*exp(-(du.x*du.x*18.+du.y*du.y*2.2))*uPS.w;if(!hm)o*=1.-.45*exp(-(au-7.5)*1.6);c=mix(o,c,road);
      // 바뀌는 앞줄은 밀려가는 파도의 흰 가장자리다
      float fo=(W==0||W==5)&&abs(hx)<30.?abs(hx):abs(rag);c+=vec3(.80,.86,.88)*.55*exp(-fo*.55)*(.4+.8*vn(vP.xz*1.7));
-     c+=boardLight(vP,up)*(a*1.1+.04);gl_FragColor=vec4(fogged(c,vP,hm?0.:.05*(1.-road)),1.);}`, { side: T.DoubleSide });
+     c+=boardLight(vP,up)*(a*1.1+.04);gl_FragColor=vec4(hour(fogged(c,vP,hm?0.:.05*(1.-road))),1.);}`, { side: T.DoubleSide });
 
   /** 13m마다 놓는 것들(world.js의 SET) */
   set.shell = (i, side, s, act, r) => {
@@ -171,6 +171,7 @@ export function buildShell(world, calm, home) {
   /** 소리에 넘길 세계: 0 낮 바다, 1~6 여섯 세계, 7 노을 바다. 다른 스테이지에서는 -1 */
   return { floorM, cue: null, update(p, cam, on) {
     this.cue = tale(p.s, U.uT.value, on); wave(p.s, on); if (!on) { world.drift.visible = false; return -1; }
-    const now = Math.min(5, Math.max(0, Math.floor(p.s / ACT))); real(p.s, OUT, BACK); U.uHome.value = p.s < 1400 ? 4 : 5; U.uCur.value = U.uSky.value.x; U.uEye.value.copy(cam.position); U.uWorld.value = now; world.drift.visible = now === 1 || now === 2 || (now === 5 && p.s < BACK); return p.s < OUT ? 0 : p.s > BACK + 60 ? 7 : now + 1;
+    const now = Math.min(5, Math.max(0, Math.floor(p.s / ACT))); real(p.s, OUT, BACK); U.uHome.value = p.s < 1400 ? 4 : 5; U.uCur.value = U.uSky.value.x; U.uEye.value.copy(cam.position); U.uWorld.value = now; U.uHour.value = Math.min(1, Math.max(0, (p.s - 1545) / 320));   // 돌이 된 파도에서 하루가 지난다
+    world.drift.visible = now === 1 || now === 2 || (now === 5 && p.s < BACK); return p.s < OUT ? 0 : p.s > BACK + 60 ? 7 : now + 1;
   } };
 }
