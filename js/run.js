@@ -3,7 +3,7 @@
 import { HALF, KIND, actAt, along, bend, bendy, broad, doors, edge, layout, route, sin, stretch, tricks, ACT } from "./track.js";
 import { drift, start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 10;
+export const RULES = 11;
 const FRAME = 4, MAXT = 600;
 
 /** hard: 어려움(바깥으로 밀림, 다이아몬드), 아니면 쉬움(길을 따라감, 동그란 빛) */

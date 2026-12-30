@@ -37,7 +37,7 @@ export function step(p, L, input, dt) {
 
   const turning = sliding && Math.abs(p.steer) > .35;
   // 가만히 두면 느긋하고, 몸을 낮추거나 묘기를 해내면 빨라진다. 완만한 데서는 살짝 느려지고 가파른 데서는 살짝 빨라진다
-  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 27 + prog * 5 + (input.tuck ? 10 : 0) - 40 * grade(p.s)) + (p.boost > 0 ? 17 : p.pad > 0 ? 9 : 0) + (p.burst > 0 ? 7 : 0) + (p.rail ? 9 : p.wall ? 6 : 0) + 27 * p.rush + (p.done || sliding ? 0 : p.flow * 1.5);
+  const want = p.done ? 0 : (sliding ? (turning ? 25 : 12) : 27 + prog * 5 + (input.tuck ? 10 : 0) - 40 * grade(p.s)) + (p.boost > 0 ? 17 : p.pad > 0 ? 6.3 : 0) + (p.burst > 0 ? 7 : 0) + (p.rail ? 9 : p.wall ? 6 : 0) + 27 * p.rush + (p.done || sliding ? 0 : p.flow * 1.5);
   p.v = ease(p.v, want, p.v < want ? Math.max(p.boost > 0 || p.pad > 0 ? 2.6 : .75, 4.5 * p.rush) : p.done ? .9 : sliding ? 1.0 : .6, dt); if (p.done && p.v < .5) p.v = 0;
 
   p.slip = Math.max(0, p.slip - dt); const grip = p.air ? 1.5 : p.slip > 0 ? .8 : 7;   // 물을 밟으면 잠깐 손이 듣지 않는다
@@ -85,7 +85,7 @@ export function step(p, L, input, dt) {
   if (bank > ground) ground = bank;
   // 바닥의 발판과 물, 그리고 난간에 올라서기
   if (!p.done) {
-    for (const o of L.spots || []) if (!o.hit && !p.air && !p.rail && !p.wall && o.s >= s0 - 2.5 && o.s <= p.s + 2.5 && Math.abs(o.u - p.u) < 1.5) { o.hit = true; if (o.kind === "pad") { p.pad = 1.2; p.v += 2; p.ev.push({ e: "boost", k: .5 }); } else if (!(p.turbo > 0)) { p.slip = 1.1; p.vu *= 1.4; p.ev.push({ e: "slip" }); } }
+    for (const o of L.spots || []) if (!o.hit && !p.air && !p.rail && !p.wall && o.s >= s0 - 2.5 && o.s <= p.s + 2.5 && Math.abs(o.u - p.u) < 1.5) { o.hit = true; if (o.kind === "pad") { p.pad = 1.2; p.v += 1.4; p.ev.push({ e: "boost", k: .5 }); } else if (!(p.turbo > 0)) { p.slip = 1.1; p.vu *= 1.4; p.ev.push({ e: "slip" }); } }
     if (!p.rail && !ground) for (const q of L.rails || []) { const x = p.s - q.s, du = Math.abs(p.u - q.u); if (x > -.3 && x < q.len - 5 && (p.air ? p.vh < 0 && p.h < RAIL + .15 && du < .9 : du < (x < 3 ? 1 : .5))) { p.rail = q; p.railT = 0; p.air = p.onRamp = false; p.slip = 0; p.spin = ease(p.spin, Math.round(p.spin / (Math.PI * 2)) * Math.PI * 2, 11, dt); p.ev.push({ e: "grind" }); trick(p, 100); } }
   }
   if (p.rail || p.wall) { /* 높이는 위에서 정했다 */ }
