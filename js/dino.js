@@ -38,7 +38,7 @@ export function buildDino(peaks, swarm, { part, knit, taper, furM, solid, puff, 
   const V = new T.Vector3(), W = new T.Vector3(); let head0 = 0, ceil = 0, size = 0, line = 0, prev = 0, az0 = 0, el0 = 0, pit = 0;
   /** 토끼에게 건네는 몸짓: 옆으로 비켜선 만큼, 쳐다보는 정도, 앞발의 각도와 뻗은 정도, 몸을 비트는 정도 */
   const foe = { shift: 0, watch: 0, turn: 0, reach: 0, twist: 0, snarl: 0, howl: 0, laugh: 0, eye: 0 };
-  return { root, fluff, foe, update(r, cam, dt, t) {
+  return { root, fluff, foe, rig: { body, head, chin, arms, eyes, furs, uShells, ub }, update(r, cam, dt, t) {
     const out = { shake: 0, boom: null, land: null }, here = r > 2.76 && r < 5.90, went = (a) => prev < a && r >= a && r - prev < .05; uBehind.value = 0; if (!here) { root.visible = fluff.visible = false; size = 0; prev = r; for (const k in foe) foe[k] = 0; return out; }
     const w = U.uLook.value.w, tall = cam.fov * Math.PI / 360, half = Math.atan(Math.tan(tall) * cam.aspect), mid = U.uLook.value.z, far = 385, beside = sm(4.53, 4.71, r);
     cam.getWorldDirection(W); const hAz = Math.atan2(W.x, -W.z), hEl = Math.asin(W.y) + tall; if (!size) { head0 = hAz; ceil = hEl; } head0 += (hAz - head0) * (1 - Math.exp(-7 * dt)); ceil += (hEl - ceil) * (1 - Math.exp(-7 * dt));   // 화면이 보는 쪽과 윗변

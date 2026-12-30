@@ -170,7 +170,7 @@ export function buildShell(world, calm, home) {
   const tale = waveTale(world, FS, { STEM, DEEP, LURE }), wave = buildWave(world);
   /** 소리에 넘길 세계: 0 낮 바다, 1~6 여섯 세계, 7 노을 바다. 다른 스테이지에서는 -1 */
   return { floorM, cue: null, update(p, cam, on) {
-    this.cue = tale(p.s, U.uT.value, on); wave(p.s, on); if (!on) { world.drift.visible = false; return -1; }
+    const hit = wave(p.s, on, U.uT.value); this.cue = tale(p.s, U.uT.value, on) || hit; if (!on) { world.drift.visible = false; return -1; }
     const now = Math.min(5, Math.max(0, Math.floor(p.s / ACT))); real(p.s, OUT, BACK); U.uHome.value = p.s < 1400 ? 4 : 5; U.uCur.value = U.uSky.value.x; U.uEye.value.copy(cam.position); U.uWorld.value = now; U.uHour.value = Math.min(1, Math.max(0, (p.s - 1545) / 320));   // 돌이 된 파도에서 하루가 지난다
     world.drift.visible = now === 1 || now === 2 || (now === 5 && p.s < BACK); return p.s < OUT ? 0 : p.s > BACK + 60 ? 7 : now + 1;
   } };

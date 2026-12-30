@@ -5,7 +5,7 @@ import * as T from "three";
 import { TAME } from "./sky.js";
 import { U, lightGLSL, mat } from "./world.js";
 import { box, pipe, weld } from "./parts.js";
-import { slopeY } from "./track.js";
+import { slopeY, trackGLSL } from "./track.js";
 import { row } from "./town.js";
 
 const [DYE, TURF, PLASTER, TILE, PANE, TRIM, BARK, LEAFY, METAL, LAMP, ROCK, CLOTH, PLANT] = [19, 20, 18, 16, 14, 12, 10, 8, 6, 4, 3, 2, 1].map((x) => x / 20);   // 역할. DYE는 놓인 자리마다 빛깔이 달라진다(r 무엇인가 / 10, g 밝기)
@@ -60,7 +60,7 @@ vec3 homeFloor(float u,float s,vec3 p,float d,out vec3 al){float au=abs(u),aa=fw
  if(uHome<4.5&&uHome>1.5&&uHome<3.5){vec3 w=vec3(.17,.145,.115)*(.6+.8*vn(p.xz*13.)*nr+.2*g);o=mix(w*E,o,smoothstep(8.0,8.7,au+.7*(vn(p.xz*1.7)-.5)));}
  return mix(o*(uHome>4.5?1.:1.-.35*exp(-(au-7.5)*2.)),c,1.-smoothstep(7.5-aa,7.5+aa,au));}`;
 
-const VS = LIGHT + `attribute vec4 paint;uniform float uT,uStill;varying vec3 vP,vN,vL;varying vec4 vC;varying float vK;varying vec2 vU;
+const VS = trackGLSL + LIGHT + `attribute vec4 paint;uniform float uT,uStill;varying vec3 vP,vN,vL;varying vec4 vC;varying float vK;varying vec2 vU;
 void main(){vec3 p=position,o=instanceMatrix[3].xyz;float s=-o.z,k=1.-tame(s),t=uT*(1.-.8*uStill);vK=fract(sin(dot(o.xz,vec2(12.9,78.2)))*437.5);vL=p;vU=uv;vC=paint;int R=int(paint.a*20.+.5);if(R==8)p+=.05*sin(t*1.7+p.yzx*2.+vK*20.);if(R==1)p.x+=.05*sin(t*1.9+o.z*.3+position.z*.7+vK*3.)*min(4.,p.y*p.y*.5);
 #ifdef DRIFT
  p.y+=1.6*sin(t*.22+vK*20.);p.x+=1.2*sin(t*.15+vK*40.);
@@ -75,7 +75,7 @@ void main(){vec3 p=position,o=instanceMatrix[3].xyz;float s=-o.z,k=1.-tame(s),t=
  p.y*=1.+.03*sin(t*1.1+vK*9.);
 #endif
  // 떠날 때는 접히고 돌아올 때는 선다
- p.y=mix(-.6,p.y,k*k*(3.-2.*k));p.z*=k;p.x*=.4+.6*k;vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);if(k<=.001)w.y-=500.;vP=w.xyz;vN=normalize(mat3(modelMatrix*instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
+ p.y=mix(-.6,p.y,k*k*(3.-2.*k));p.z*=k;p.x*=.4+.6*k;vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);if(k<=.001)w.y-=500.;if(uHome>3.5&&uHome<4.5&&s<470.){float K=slopeX(s),u=(o.x-roadX(s))*sqrt(1.+K*K),q=s+u*K/sqrt(1.+K*K);u=(o.x-roadX(q))*sqrt(1.+K*K);w.y-=hRise(u,q)*(1.-homeAt(q));}/* 바다가 마을을 삼킬 때 땅과 함께 가라앉는다 */vP=w.xyz;vN=normalize(mat3(modelMatrix*instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS = lightGLSL + LIGHT + `varying vec3 vP,vN,vL;varying vec4 vC;varying float vK;varying vec2 vU;
 /** 같은 모양을 여러 번 놓아도 자리마다 빛깔이 다르다. 0 덧창과 문, 1 벽 밑의 띠, 2 뱃전, 3 회벽, 4 널벽, 5 양털 */
 vec3 dye(int S,float k){

@@ -21,9 +21,9 @@ export function buildTricks(world) {
     lightGLSL + `varying vec3 vP;varying vec2 q;varying float vK;void main(){setW(-vP.z);float a=atan(q.y,q.x),e=length(q)+.16*sin(a*3.+vK)+.09*sin(a*7.-vK*2.);if(e>.86)discard;vec3 v=normalize(cameraPosition-vP),n=normalize(vec3(vn(vP.xz*2.2+uT*.6)-.5,7.,vn(vP.xz*2.2-uT*.5+9.)-.5));vec3 c=env(reflect(-v,n),1.2)*(.35+.65*pow(1.-max(0.,dot(n,v)),2.))+boardLight(vP,n)*.10;vec3 k=P(3)/max(.25,max(P(3).x,max(P(3).y,P(3).z)))*.6+vec3(.10,.42,.55);c=c*.55+k*(smoothstep(.66,.76,e)*smoothstep(.86,.82,e)*2.2+.16+.7*exp(-abs(fract(e*2.2-uT*.45)-.5)*14.));gl_FragColor=vec4(fogged(c,vP,0.),1.);}`, { side: T.DoubleSide }));
   world.rolling = [];
   /** 매 순간 world.update가 부른다 */
-  world.extra = (p, L, dt, salt) => {
+  world.extra = (p, L, dt, skin) => {
     for (const e of p.ev) if (e.e === "roll") world.rolling.push({ o: e.o, v: p.v / .72, side: e.side, t: 0 });
-    world.rolling = world.rolling.filter((q) => (q.t += dt) < 1.7); for (const { o, v, side, t } of world.rolling) put(salt ? world.dress(o) : "drum", o.s + v * 1.12 * t - 5 * t * t, o.u + side * 3.4 * t, .25 + 1.5 * Math.abs(Math.sin(t * 5)) * Math.exp(-t * 1.3), side * t * 3, Math.min(1, (1.7 - t) * 4), -t * 9);   // 차인 통이 통통 튀며 앞으로 굴러간다
+    world.rolling = world.rolling.filter((q) => (q.t += dt) < 1.7); for (const { o, v, side, t } of world.rolling) put(skin ? skin(o) : "drum", o.s + v * 1.12 * t - 5 * t * t, o.u + side * 3.4 * t, .25 + 1.5 * Math.abs(Math.sin(t * 5)) * Math.exp(-t * 1.3), side * t * 3, Math.min(1, (1.7 - t) * 4), -t * 9);   // 차인 통이 통통 튀며 앞으로 굴러간다
     // 굽이가 큰 곳은 길이 늘어나 있으므로 바닥의 것도 그만큼 길게 깐다. 밟히는 길이(play.js)와 맞는다
     const see = (s, d = 0) => s + d > p.s - 8 && s < p.s + 320;
     for (const o of L.spots || []) if (see(o.s)) put(o.kind, o.s, o.u, 0, 0, o.kind === "slick" ? [3.4, 1, 8 * stretch(o.s)] : [1, 1, 1.25 * stretch(o.s)], tilt(o.s));

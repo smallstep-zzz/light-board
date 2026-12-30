@@ -19,7 +19,7 @@ export function buildWrath(world, peaks, swarm) {
       `uniform vec3 uZap;varying vec2 q;varying float vI;void main(){float a=uZap.x,f=exp(-a*4.6)*(.45+.55*step(.0,sin(a*52.+uZap.y)));vec3 c;if(vI>5.5){float r=length(vec2(q.x,(q.y-.5)*2.));c=vec3(1.,.72,.45)*(exp(-r*r*26.)*2.2+exp(-r*4.5)*.8)*smoothstep(1.,.6,r)*exp(-a*3.2);}else{float x=abs(q.x);c=(vec3(1.,.97,1.)*exp(-x*x*90.)*5.+vec3(.42,.50,1.)*exp(-x*4.2)*.75)*smoothstep(1.,.75,x)*f*(vI<1.5?1.:.6);}gl_FragColor=vec4(c,1.);}`, { ...add, side: T.DoubleSide, uniforms: u })));
     return { m, u, az: null };
   });
-  const fire = (z, w) => { z.u.uZap.value.set(0, Math.random() * 60, w); z.m.visible = true; }; let turn = 0;
+  const fire = (z, w) => { dirty = true; z.u.uZap.value.set(0, Math.random() * 60, w); z.m.visible = true; }; let turn = 0;
   const ridge = (az) => { const z = zaps[turn++ % 2]; z.az = az; z.lean = (Math.random() - .5) * .35; fire(z, 3.4); };
 
   // 구덩이: 땅을 도려낸 자리에 오목한 흙바닥과 솟은 테두리를 놓는다
@@ -27,7 +27,7 @@ export function buildWrath(world, peaks, swarm) {
   const bowl = new T.BufferGeometry(); bowl.setAttribute("position", new T.Float32BufferAttribute(bp, 3)); bowl.setIndex(bi);
   const LIT = `vec3 lit(vec3 a,vec3 n,vec3 p){return a*(env(normalize(n+vec3(0,.5,0)),5.)*2.0+P(4)*(.3+1.1*max(0.,dot(n,normalize(P(7)))))+vec3(.62,.72,1.)*uBolt*.5+boardLight(p,n)*2.);}`;
   const clod = new T.IcosahedronGeometry(1, 0), pits = [0, 1, 2, 3].map((k) => {
-    const u = { uK: { value: k }, uAge: { value: 0 }, uAt: { value: new T.Vector3() } }, uniforms = { ...U, ...u };
+    const u = { uK: { value: k }, uAge: { value: 0 }, uAt: { value: new T.Vector3() }, uLow: { value: 1 } }, uniforms = { ...U, ...u };
     const hole = one(new T.Mesh(bowl, mat(landGLSL + pitGLSL + `uniform int uK;varying vec3 vP;varying float vR;float hs(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*437.5);}float bump(vec2 p){vec2 i=floor(p),f=fract(p);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y)-.5;}
       void main(){vec4 q=uPits[uK];vec2 us=q.yx+position.xz*q.z;float r=pitK(us,q),k=slopeX(us.y),l=sqrt(1.+k*k);float h=-.62*pow(max(0.,1.-r*r),.55)+(.08+.40*pow(max(0.,position.z/max(length(position.xz),.01)),1.5)*(.75+bump(us*1.1)))*exp(-pow((r-1.10)*3.4,2.))-.12*smoothstep(1.25,1.8,r)+bump(us*1.7)*.16*smoothstep(1.9,1.2,r)+bump(us*4.1)*.06;vR=r;
       vP=vec3(roadX(us.y)+us.x/l,ground(us.y,us.x)+h*q.z,-us.y+us.x*k/l);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -35,7 +35,7 @@ export function buildWrath(world, peaks, swarm) {
       vec3 al=mix(vec3(.050,.034,.024),vec3(.17,.112,.070),a*.6+b*.5);al=mix(al,vec3(.20,.10,.055),.5*smoothstep(.5,.7,vn(vec2(vP.x*.6,vP.y*6.))));al*=mix(.42,1.,smoothstep(.15,1.05,vR));vec3 c=lit(al,n,vP);
       c+=env(reflect(-v,n),2.6)*(.05+.35*pow(1.-max(0.,dot(n,v)),3.));c+=vec3(1.,.27,.04)*exp(-uAge*.55)*smoothstep(1.02,.45,vR)*(.10+pow(vn(vP.xz*3.4+uAge*.4),3.)*3.2);gl_FragColor=vec4(fogged(c,vP,0.),1.);}`, { side: T.DoubleSide, uniforms })));
     // 튀는 흙덩이: 불씨를 머금은 것도 섞인다
-    const mud = one(new T.Mesh(swarm(210, clod), mat(`attribute vec4 i;uniform vec3 uAt;uniform float uAge;varying vec3 vP,vN;varying float vH;void main(){float t=uAge,a=i.x*6.283,sp=2.+11.*i.y*i.y;vec3 v=vec3(cos(a)*sp,6.+15.*i.z*(1.-.45*i.y),sin(a)*sp+5.*i.w);float z=mix(.05,.50,pow(fract(i.w*7.3),4.))*smoothstep(3.2,2.2,t);
+    const mud = one(new T.Mesh(swarm(210, clod), mat(`attribute vec4 i;uniform vec3 uAt;uniform float uAge,uLow;varying vec3 vP,vN;varying float vH;void main(){float t=uAge,a=i.x*6.283,sp=2.+11.*i.y*i.y;vec3 v=vec3(cos(a)*sp,(6.+15.*i.z*(1.-.45*i.y))*uLow,sin(a)*sp+5.*i.w);float z=mix(.05,.50,pow(fract(i.w*7.3),4.))*smoothstep(3.2,2.2,t);
       float c=cos(t*(3.+9.*i.x)+i.y*6.),s=sin(t*(3.+9.*i.x)+i.y*6.);mat3 R=mat3(c,s,0.,-s,c,0.,0.,0.,1.)*mat3(1.,0.,0.,0.,c,s,0.,-s,c);vN=R*normalize(position*vec3(1.,1.4,.8));vP=uAt+vec3(cos(a),0.,sin(a))*1.4*i.z+v*t-vec3(0.,11.5,0.)*t*t+R*(position*vec3(1.,.7,1.25))*z;vH=step(.86,fract(i.z*13.7));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
       lightGLSL + LIT.replace("vec3 lit", "uniform float uBolt,uAge;vec3 lit") + `varying vec3 vP,vN;varying float vH;void main(){setW(-vP.z);vec3 c=lit(mix(vec3(.060,.040,.028),vec3(.17,.11,.07),vn(vP.xy*5.)),normalize(vN),vP)+vec3(1.,.32,.06)*vH*exp(-uAge*2.2)*2.4;gl_FragColor=vec4(fogged(c,vP,0.),1.);}`, { uniforms })));
     // 흙먼지: 곧게 솟는 흙기둥과 낮게 퍼지는 먼지
@@ -45,20 +45,20 @@ export function buildWrath(world, peaks, swarm) {
     return { hole, mud, haze, u, s: 0, live: false };
   });
 
-  let next = 0, prev = 0, late = -1, plan = null, jolt = 0;
-  const show = (o, on) => { o.live = on; o.hole.visible = o.mud.visible = o.haze.visible = on; };
-  const clear = () => { zaps.forEach((z) => { z.m.visible = false; }); pits.forEach((o, i) => { show(o, false); U.uPits.value[i].set(0, 0, 0, 0); }); next = 0; late = -1; jolt = 0; };
+  let dirty = true, next = 0, prev = 0, late = -1, plan = null, jolt = 0;
+  const show = (o, on, hole = on) => { if (on) dirty = true; o.live = on; o.hole.visible = hole; o.mud.visible = on; o.haze.visible = hole; };
+  const clear = () => { if (!dirty) return; dirty = false; zaps.forEach((z) => { z.m.visible = false; }); pits.forEach((o, i) => { show(o, false); U.uPits.value[i].set(0, 0, 0, 0); }); next = 0; late = -1; jolt = 0; };
   return { ridge, clear, shake: () => jolt,
     /** 스테이지를 처음 고를 때 재질을 미리 만든다 */
     warm: (on) => { zaps.forEach((z) => { z.m.visible = on; }); pits.forEach((o) => show(o, on)); if (!on) clear(); },
     /** 번개를 꽂는 순간(times)에 true. 능선이 먼저 맞고, 곧이어 타는 사람 바로 옆 땅이 터진다 */
-    update(d, times, p, cam, dt, calm) {
+    update(d, times, p, cam, dt, calm, paw = null) {   // paw: 번개를 쏘는 손의 자리. 주면 길 위를 때리고 구덩이는 남기지 않는다
       if (d < prev || d - prev > .05) { clear(); while (next < times.length && times[next] < d) next++; } prev = d; let hit = false;
-      if (next < times.length && d >= times[next]) { hit = true; const side = next % 2 ? 1 : -1, look = U.uLook.value.z; ridge(look + .30 * side + .1 * Math.random()); ridge(look - .42 * side - .15 * Math.random()); plan = { i: next % 4, s: p.s + 15 + p.v * (.38 + .26 * Math.random()), u: side * (10.7 + 1.3 * Math.random()), r: 3.3 + .8 * Math.random() }; late = .08; next++; }
-      if (late >= 0 && (late -= dt) < 0) { const o = pits[plan.i], y = world.ground(plan.s, plan.u); o.s = plan.s; o.r = plan.r; o.u.uAt.value.set(...at(plan.s, plan.u, y)); o.u.uAge.value = 0; show(o, true); const z = zaps[2]; z.u.uTo.value.copy(o.u.uAt.value); z.u.uFrom.value.copy(o.u.uAt.value).add({ x: plan.u * 1.2, y: 95, z: -40 }); fire(z, .34); jolt = calm ? 0 : .9; U.uPits.value[plan.i].set(plan.s, plan.u, .02, 0); }
+      if (next < times.length && d >= times[next]) { hit = true; const side = next % 2 ? 1 : -1, look = U.uLook.value.z; ridge(look + .30 * side + .1 * Math.random()); ridge(look - .42 * side - .15 * Math.random()); plan = { i: next % 4, s: p.s + 15 + p.v * (.38 + .26 * Math.random()), u: side * (paw ? 1.6 + 2.2 * Math.random() : 10.7 + 1.3 * Math.random()), r: 3.3 + .8 * Math.random() }; late = .08; next++; }
+      if (late >= 0 && (late -= dt) < 0) { const o = pits[plan.i], y = world.ground(plan.s, plan.u); o.s = plan.s; o.r = plan.r; o.u.uAt.value.set(...at(plan.s, plan.u, y)); o.u.uAge.value = 0; o.u.uLow.value = paw ? .5 : 1; show(o, true, !paw); const z = zaps[2]; z.u.uTo.value.copy(o.u.uAt.value); z.u.uFrom.value.copy(o.u.uAt.value).add({ x: plan.u * 1.2, y: 95, z: -40 }); if (paw) z.u.uFrom.value.copy(paw); fire(z, paw ? .5 : .34); jolt = calm ? 0 : .9; if (!paw) U.uPits.value[plan.i].set(plan.s, plan.u, .02, 0); }
       jolt *= Math.exp(-4.5 * dt);
       zaps.forEach((z, i) => { const a = z.u.uZap.value; a.x += dt; if (a.x > 1.1) z.m.visible = false; if (i < 2 && z.m.visible) { aim(z.u.uTo.value, z.az, Math.asin(peaks.at(z.az)) - .012, 760).add(cam.position); aim(z.u.uFrom.value, z.az + z.lean, .62, 760).add(cam.position); } });
-      pits.forEach((o, i) => { if (!o.live) return; const t = o.u.uAge.value += dt; U.uPits.value[i].z = o.r * (1 - Math.exp(-t * 16)); if (p.s > o.s + 14) { show(o, false); U.uPits.value[i].z = 0; } else if (t > 3.2) o.mud.visible = o.haze.visible = false; });
+      pits.forEach((o, i) => { if (!o.live) return; const t = o.u.uAge.value += dt; if (o.hole.visible) U.uPits.value[i].z = o.r * (1 - Math.exp(-t * 16)); if (p.s > o.s + 14) { show(o, false); U.uPits.value[i].z = 0; } else if (t > 3.2) o.mud.visible = o.haze.visible = false; });
       return hit;
     } };
 }

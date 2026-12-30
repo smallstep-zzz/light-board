@@ -1,6 +1,6 @@
 // 라이더와 보드. 자세는 저장된 동작이 아니라 매 순간 발·엉덩이·손의 자리를 정하고 관절을 푼다.
 import * as T from "three";
-import { at, slopeX, slopeY } from "./track.js";
+import { BOWL, at, slopeX, slopeY } from "./track.js";
 import { U, lightGLSL } from "./world.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, cl = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -58,7 +58,7 @@ export function buildRider(riderGltf, boardGltf) {
   const wg = new T.TorusGeometry(.082, .040, 10, 28); { const a = wg.attributes.position, k = []; for (let i = 0; i < a.count; i++) { const an = Math.atan2(a.getY(i), a.getX(i)), f = 1 + .10 * Math.sin(an * 5 + a.getZ(i) * 40); a.setXYZ(i, a.getX(i) * f * 1.05, a.getY(i) * f, a.getZ(i) * 1.35 + .012 * Math.sin(an * 2)); k.push(.2, an); } wg.setAttribute("k", new T.BufferAttribute(new Float32Array(k), 2)); wg.rotateX(Math.PI / 2); }
   const wrap = new T.Mesh(wg, knit); yaw.add(wrap);
 
-  const st = { crouch: .4, lean: 0, yaw: 0, tuck: 0, air: 0, bump: 0, bumpV: 0, hurt: 0, rest: 0, held: 0, plant: 0 }, hL = V(.2, 1, -.5), hR = V(.1, 1, .5), m4 = new T.Matrix4(), pos = V();
+  const st = { crouch: .4, lean: 0, yaw: 0, tuck: 0, air: 0, bump: 0, bumpV: 0, hurt: 0, rest: 0, held: 0, plant: 0, bank: 0 }, hL = V(.2, 1, -.5), hR = V(.1, 1, .5), m4 = new T.Matrix4(), pos = V();
   const api = { root, lit, board, pos, st, wheelWorld: [V(), V()], handWorld: [V(), V()] };
   api.update = (p, input, dt, t) => {
     const slide = p.slide, turn = p.steer, rush = p.rush * (1 - st.rest), surge = cl(p.rushV / 2.9, -1, 1), kickUp = Math.max(0, surge);   // surge: 힘이 붙는 순간 +, 빠지는 순간 -
@@ -68,10 +68,11 @@ export function buildRider(riderGltf, boardGltf) {
     st.rest = ease(st.rest, p.done && p.v < 7 ? 1 : 0, 2.2, dt); const rs = st.rest * st.rest * (3 - 2 * st.rest);
     const c = lerp(cl(.30 * Math.abs(st.plant) + .32 + .42 * st.tuck + .34 * slide * Math.abs(turn) + .10 * slide + .20 * st.air + .30 * rush * (1 - st.tuck) + .10 * kickUp + st.bump + Math.sin(t * 7) * .008, .16, .96), .14 + Math.sin(t * 1.7) * .012, rs), jit = Math.sin(t * 47) * .004 * p.v / 40 * (1 + rush);
     // 땅 짚기: 미끄러지며 돌거나 한쪽으로 끝까지 꺾은 채 버티면 안쪽 손이 땅에 닿는다. plant의 부호는 도는 쪽(+ 오른쪽)
-    st.held = Math.abs(turn) > .8 && !p.air ? st.held + dt : 0; const dig = !p.air && !p.done && p.v > 9 && ((slide > .4 && Math.abs(turn) > .35) || st.held > .12);
+    st.held = Math.abs(turn) > .8 && !p.air && !p.wall ? st.held + dt : 0; const dig = !p.air && !p.done && p.v > 9 && ((slide > .4 && Math.abs(turn) > .35) || st.held > .12);
     st.plant = ease(st.plant, dig ? Math.sign(turn) : 0, dig ? 9 : 6, dt); const pl = Math.abs(st.plant), sg = Math.sign(st.plant) || 1;
     // 길에 맞춰 세운다
-    const k = slopeX(p.s), f = V(k, p.air ? lerp(slopeY(p.s), .05, st.air * .5) : slopeY(p.s) + (p.onRamp ? .32 : 0), -1).normalize(), x = V().crossVectors(f, up).normalize(), y = V().crossVectors(x, f);
+    const k = slopeX(p.s), f = V(k, p.air ? lerp(slopeY(p.s), .05, st.air * .5) : slopeY(p.s) + (p.onRamp ? .32 : 0), -1).normalize(), x = V().crossVectors(f, up).normalize(), y = V().crossVectors(x, f); st.bank = ease(st.bank, p.wall * Math.asin(p.out / BOWL), 16, dt); if (Math.abs(st.bank) > 1e-3) { x.applyAxisAngle(f, -st.bank); y.applyAxisAngle(f, -st.bank); }   // 벽을 타면 벽에 수직으로 선다
+   
     root.quaternion.setFromRotationMatrix(m4.makeBasis(x, y, f.clone().negate())); root.position.set(...at(p.s, p.u, p.h + .01)); pos.copy(root.position);
     const lean = st.lean * (.22 + .30 * slide) * (1 - .45 * pl) + st.plant * .12; roll.rotation.z = -lean + Math.sin(t * 31) * .10 * st.hurt; yaw.rotation.y = st.yaw + p.spin * -1; yaw.rotation.x = .13 * kickUp * (1 - st.air); yaw.position.y = .05 * kickUp * (1 - st.air);   // 앞머리가 들리며 튀어 나간다
     board.position.y = jit; board.rotation.x = p.air ? -.10 * st.air : 0; board.rotation.z = -st.lean * .10;

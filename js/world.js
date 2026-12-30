@@ -1,6 +1,6 @@
 // 하늘을 뺀 세상: 길과 땅, 소품, 장애물, 빛알, 문, 빛줄기, 물고기와 고래. 모두 uEnv(하늘 그림)의 색을 받는다.
 import * as T from "three";
-import { ACT, actAt, at, bend, dayAt, stormDay, tale, edge, partsFor, rng, roadY, slopeX, slopeY, trackGLSL } from "./track.js";
+import { ACT, actAt, at, bend, dayAt, stormDay, tale, edge, fallsFor, partsFor, rng, roadY, slopeX, slopeY, trackGLSL } from "./track.js";
 import { noiseGLSL, skyGLSL } from "./sky.js";
 import { POINTS, across, fill } from "./dancer.js";
 import { STAGES, pack } from "./acts.js";
@@ -10,7 +10,7 @@ export const U = {
   uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uTear: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
   uEnv: { value: null }, uA: { value: v3() }, uB: { value: v3() }, uFront: { value: -1e4 },
   uPl: { value: new T.Vector3() }, uFwd: { value: new T.Vector3(0, 0, -1) }, uPS: { value: new T.Vector4() }, uGlow: { value: new T.Vector3() }, uHead: { value: new T.Vector2() }, uTail: { value: 0 }, uSpark: { value: new T.Vector4() }, uPop: { value: new T.Vector3() },
-  uLook: { value: new T.Vector4(0, .3, 0, 1) }, uTurn: { value: 0 }, uSweep: { value: new T.Vector2(0, 1) }, uMoon: { value: 0 }, uDay: { value: 0 }, uSpot: { value: 0 }, uCave: { value: new T.Vector4() }, uRoom: { value: new T.Vector2(-1e4, -1e4) }, uDan: { value: new Float32Array(POINTS * 3) }, uDanX: { value: 0 }, uRain: { value: 0 }, uMoss: { value: 0 }, uMood: { value: new T.Vector3() }, uStrike: { value: new T.Vector2() }, uMars: { value: new T.Vector4(0, .4, -1, .2) }, TP: { value: partsFor(0).map((q) => new T.Vector3(...q)) }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
+  uLook: { value: new T.Vector4(0, .3, 0, 1) }, uTurn: { value: 0 }, uSweep: { value: new T.Vector2(0, 1) }, uMoon: { value: 0 }, uDay: { value: 0 }, uSpot: { value: 0 }, uCave: { value: new T.Vector4() }, uRoom: { value: new T.Vector2(-1e4, -1e4) }, uDan: { value: new Float32Array(POINTS * 3) }, uDanX: { value: 0 }, uRain: { value: 0 }, uMoss: { value: 0 }, uMood: { value: new T.Vector3() }, uStrike: { value: new T.Vector2() }, uMars: { value: new T.Vector4(0, .4, -1, .2) }, TP: { value: partsFor(0).map((q) => new T.Vector3(...q)) }, SP: { value: fallsFor(0).map((q) => new T.Vector3(...q)) }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
 };
 export const setAct = (slot, a) => pack(a).forEach((v, k) => U[slot].value[k].fromArray(v));
 
@@ -163,14 +163,14 @@ export function buildWorld(props) {
     barrier: inst(geo("barrier"), 24), ramp: inst(geo("ramp"), 12), drum: inst(geo("drum"), 24), gate: inst(tint(new T.TorusGeometry(1, .011, 5, 4), [1, 0, .5]), 24), post: inst(tint(new T.BoxGeometry(.13, 1.15, .13).translate(0, .5, 0), [.02, .30, .9]), 90) };
   const many = { casino0: 24, casino1: 24, theatre: 24, pyramid: 10, sign0: 24, sign1: 24, sign2: 24, palm: 60, wheel: 6, arch: 6, farm: 30, villa0: 48, villa1: 48, villa2: 48, villa3: 48, hanok: 24, pojang: 16, lanterns: 24, vending: 24, wood0: 220, wood1: 220, woodf: 260, ti0: 400, ti1: 400, rock: 90 }, old = { euro0: 50, euro1: 50, euro2: 50, euro3: 50, cyp0: 90, cyp1: 90, lamp: 60, spire: 8 }; for (const k in many) kinds[k] = inst(geo(k), many[k]); const cm = mat(CANVAS_VS, CANVAS_FS, { vertexColors: true, side: T.DoubleSide }), ct = mat(CANVAS_VS, CANVAS_FS, { vertexColors: true, side: T.DoubleSide, defines: { TREE: "0." } }); for (const k in old) kinds[k] = inst(geo(k), old[k], k.startsWith("cyp") ? ct : cm);
   const zig = new T.Shape([[.10, .62], [-.30, -.06], [-.02, -.06], [-.12, -.62], [.30, .12], [.03, .12], [.24, .62]].map((q) => new T.Vector2(...q))); kinds.item = inst(tint(new T.ExtrudeGeometry(zig, { depth: .10, bevelSize: .02, bevelThickness: .02, bevelSegments: 1 }).translate(0, 0, -.05), [.9, .9, 1]), 12);
-  const FREE = ["post", "b0", "b1", "b2", "b3", "pole", "t0", "t1", "tube", "tube2", "ball", ...Object.keys(many), ...Object.keys(old)]; let acts = STAGES[0].acts; Object.assign(api, { kinds, inst, geo, free: FREE, worn: [] });
+  const FREE = ["post", "b0", "b1", "b2", "b3", "pole", "t0", "t1", "tube", "tube2", "ball", ...Object.keys(many), ...Object.keys(old)]; let acts = STAGES[0].acts; Object.assign(api, { kinds, inst, geo, free: FREE, worn: [], skins: {} });
   const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), S = new T.Vector3(), V = new T.Vector3();
   const put = api.put = (k, s, u, h, ry, sc, rx = 0, rz = 0) => { const m = kinds[k]; if (m.count >= m.instanceMatrix.count) return; V.set(...at(s, u, h)); E.set(rx, ry - Math.atan(slopeX(s)), rz, "YXZ"); Q.setFromEuler(E); S.setScalar(sc); if (Array.isArray(sc)) S.set(...sc); m.setMatrixAt(m.count++, M.compose(V, Q, S)); };
   // 셰이더의 ground()와 같은 계산(나무가 없는 80m 밖은 뺐다): 나무 밑동을 땅에 맞춘다
   const LAND0 = [0, 0, 0, 0], landOf = (i) => acts[Math.max(0, Math.min(acts.length - 1, i))].land || LAND0, fr = (x) => x - Math.floor(x), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const n1 = (x) => { const i = Math.floor(x), f = sm(0, 1, x - i), h = (k) => fr(Math.sin(k * 91.7) * 4375.5); return h(i) + (h(i + 1) - h(i)) * f; };
   const ground = (s, u) => { const x = dayAt(s) - .5, i = Math.floor(x), f = sm(.42, .58, x - i), g = landOf(i).map((v, k) => v + (landOf(i + 1)[k] - v) * f), e = Math.max(0, Math.abs(u) - 7.6), r = n1(s * .021 + Math.sign(u) * 7) * n1(u * .05 + s * .011), c = u < 0 ? g[0] : g[1], k = Math.max(0, e - 3 - 4 * r); return -(e * .17 + e * e * .0004) * (1 - g[2]) + Math.min(e * .22, 14) * (r * 2.4 - .5) * sm(0, 30, e) * (1 - g[2] * .85) * (1 - c) - c * (k * .9 + k * k * .05); };
-  const PITCH = 13; let canvasOn = false, stormOn = false, saltOn = false, ownOn = false, last = -1, lastBase = -1;
+  const PITCH = 13; let canvasOn = false, stormOn = false, saltOn = false, ownOn = false, last = -1, lastBase = -1, skin = null;   // skin: 이 스테이지의 장애물이 입는 옷. 부딪히는 크기는 그대로다
   // 큰 굽이에서는 s 1m가 1m보다 길다. 실제로 잰 거리로 집과 돌길을 놓아야 틈이 벌어지지 않는다
   let ruler = null; const measure = () => { ruler = [0]; for (let s = 0; s < ACT * (acts.length + 2); s++) ruler.push(ruler[s] + Math.hypot(1, slopeX(s + .5))); };
   const arcOf = (s) => { if (!ruler || s < 0) return s; const i = Math.min(ruler.length - 2, Math.floor(s)); return ruler[i] + (ruler[i + 1] - ruler[i]) * (s - i); };
@@ -249,6 +249,7 @@ export function buildWorld(props) {
   const ng = new T.InstancedBufferGeometry(); ng.index = tg.index; for (const k in tg.attributes) ng.setAttribute(k, tg.attributes[k]); ng.instanceCount = 2200;
   const lawn = new T.Mesh(ng, mat(stormGrass.vertexShader.replace("mod(i.x*170.-uPS.x,170.)", "mod(i.x*55.-uPS.x,55.)").replace("smoothstep(163.,115.,d)", "smoothstep(48.,26.,d)"), reedM.fragmentShader, { side: T.DoubleSide })); lawn.frustumCulled = false; lawn.visible = false; scene.add(lawn);
   // 익숙한 풍경에는 진짜 풀이 자란다: 달리는 바람에 눕고 일어선다. 낯선 세계로 넘어가면 사라진다. 민들레 들판(2400m부터)은 끝까지 풀밭이다
+  const plainGrass = mat(reedM.vertexShader.replace(/\}\s*$/, "if(H<.03)gl_Position=vec4(2.,2.,2.,1.);}"), reedM.fragmentShader, { side: T.DoubleSide });   // 풀이 없는 막(눈, 물)에 납작한 풀이 남지 않게
   const homeGrass = mat(reedM.vertexShader.replace("void main(){", "uniform vec4 uReal;void main(){").replace(bare, bare + "H*=s>2400.?1.-smoothstep(-10.,30.,uReal.y-s):s<470.?1.-clamp((uReal.x-s)/40.,0.,1.):0.;"), reedM.fragmentShader, { side: T.DoubleSide });
   // 노란 꽃: 풀 뭉치마다 네 잎 꽃 여섯 송이. 흔들림은 풀과 같은 식을 쓴다
   const BN = 6, fv = [], fq = [], fi = []; for (let b = 0; b < BN; b++) { const a = b * 2.4, l = .05 + .13 * Math.sqrt(b / BN), c = [Math.cos(a) * l, 1.02 - b * .055, Math.sin(a) * l], z = .115 - b * .006, T1 = [Math.sin(a), .25 * Math.cos(b * 3), Math.cos(a)], T2 = [.35 * Math.cos(a), .9, -.35 * Math.sin(a)]; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { fv.push(...c.map((v, k) => v + (T1[k] * x + T2[k] * y) * z)); fq.push(x, y, b); } fi.push(...[0, 1, 2, 0, 2, 3].map((k) => k + b * 4)); }
@@ -272,7 +273,7 @@ export function buildWorld(props) {
   const whale = new T.Mesh(geo("whale"), mat(PROP_VS.replace("vec4 w=m*", "vec3 position=position;position.y+=sin(uT*1.1-position.z*.16)*(.35+.10*max(0.,-position.z)*.6);position.y+=sin(uT*1.1+.6)*max(0.,abs(position.x)-2.4)*.22*step(-3.,position.z);vec4 w=m*"), PROP_FS, { vertexColors: true, side: T.DoubleSide })); whale.frustumCulled = false; whale.visible = false; scene.add(whale);
 
   /** 매 순간: 창을 옮기고 보이는 것만 다시 놓는다 */
-  api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); canvasOn = STAGES[k].key === "canvas"; stormOn = STAGES[k].key === "storm"; saltOn = STAGES[k].key === "salt"; ownOn = !!api.floors[STAGES[k].key]; lawn.visible = stormOn; road.material = ownOn ? api.floors[STAGES[k].key] : saltOn ? api.floor : stormOn ? pitM : roadM; reeds.material = stormOn ? stormGrass : ownOn ? homeGrass : reedM; tg.instanceCount = stormOn ? RN / 2 : RN; U.uMoss.value = stormOn ? 1 : 0; U.uTurn.value = saltOn ? 3 : canvasOn || stormOn ? 1 : 0; partsFor(+STAGES[k].bendy || 0).forEach((q, i) => U.TP.value[i].set(...q));  [sky.material, api.envMat] = skyOf(k); last = -1; };
+  api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); canvasOn = STAGES[k].key === "canvas"; stormOn = STAGES[k].key === "storm"; saltOn = STAGES[k].key === "salt"; ownOn = !!api.floors[STAGES[k].key]; skin = saltOn ? (o) => api.dress(o) : api.skins[STAGES[k].key]; lawn.visible = stormOn; road.material = ownOn ? api.floors[STAGES[k].key] : saltOn ? api.floor : stormOn ? pitM : roadM; reeds.material = stormOn ? stormGrass : STAGES[k].course ? plainGrass : ownOn ? homeGrass : reedM; tg.instanceCount = stormOn ? RN / 2 : RN; U.uMoss.value = stormOn ? 1 : 0; U.uTurn.value = saltOn ? 3 : canvasOn || stormOn || STAGES[k].course ? 1 : 0; partsFor(STAGES[k].course ?? (+STAGES[k].bendy || 0)).forEach((q, i) => U.TP.value[i].set(...q)); fallsFor(STAGES[k].course).forEach((q, i) => U.SP.value[i].set(...q));  [sky.material, api.envMat] = skyOf(k); last = -1; };
   const squash = (t) => { const k = Math.exp(-t * 5) * Math.cos(t * 24) * .55; return [1 + k * .12, 1 - k, 1 + k * .3]; };   // 튕긴 굴림대가 눌렸다 되돌아온다
   api.update = (p, L, act, local, camera, dt = 0) => {
     U.uLook.value.x = Math.max(-1, Math.min(1, p.u / 6)); U.uMoon.value = canvasOn ? sm(4.08, 4.20, dayAt(p.s)) * (1 - sm(4.28, 4.42, dayAt(p.s))) : 0; U.uBloom.value = canvasOn ? sm(4.4, 4.9, dayAt(p.s)) : 0; bloom.visible = canvasOn && act >= 5;   // 밀밭은 금빛 그대로, 꽃은 소용돌이치는 밤 끝에서부터
@@ -284,8 +285,8 @@ export function buildWorld(props) {
     U.uBase.value = Math.floor(p.s / 8) * 8;
     const b = Math.floor((canvasOn ? arcOf(p.s) : p.s) / PITCH); if (canvasOn && U.uBase.value !== lastBase) { lastBase = U.uBase.value; for (let i = 0; i < arcA.count; i++) arcA.array[i] = arcOf(lastBase + a[i * 2 + 1]); arcA.needsUpdate = true; } if (b !== last) { last = b; scenery(b); gates(p.s); }
     const solid = ["barrier", "ramp", "drum", ...api.worn]; for (const k of solid) kinds[k].count = 0;
-    for (let i = p.ti; i < L.things.length && L.things[i].s < p.s + 420; i++) { const o = L.things[i]; put(saltOn ? api.dress(o) : o.kind, o.s, o.u, 0, 0, o.hit ? .001 : o.bt ? squash(p.t - o.bt) : 1, Math.atan(slopeY(o.s))); }
-    api.extra(p, L, dt, saltOn);
+    for (let i = p.ti; i < L.things.length && L.things[i].s < p.s + 420; i++) { const o = L.things[i]; put(skin ? skin(o) : o.kind, o.s, o.u, 0, 0, o.hit ? .001 : o.bt ? squash(p.t - o.bt) : 1, Math.atan(slopeY(o.s))); }
+    api.extra(p, L, dt, skin);
     for (const k of solid) kinds[k].instanceMatrix.needsUpdate = true;
     let n = 0; const ar = orbG.attributes.i.array;
     for (let i = p.oi; i < L.orbs.length && n < 200 && L.orbs[i].s < p.s + 260; i++) { const o = L.orbs[i]; if (o.taken) continue; const q = at(o.s, o.u, o.h); ar[n * 4] = q[0]; ar[n * 4 + 1] = q[1]; ar[n * 4 + 2] = q[2]; ar[n * 4 + 3] = o.line ? 2.1 : 1.7; n++; }

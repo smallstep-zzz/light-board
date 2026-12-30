@@ -1,5 +1,11 @@
 // 하늘들과, 하늘에서 하늘로 넘어가는 다섯 가지 모양. 모두 방향 하나로 색을 낸다.
 import { POINTS, ROWS, SIZE } from "./dancer.js";
+import { GROW, SEED } from "./seedsky.js";
+import { GUST, WIND } from "./windsky.js";
+import { HIDES, SEEK } from "./hidesky.js";
+import { SHRINK, TINY } from "./tinysky.js";
+import { CHOCOS, MELT } from "./chocosky.js";
+import { HOTELS, STAY } from "./hotelsky.js";
 export const noiseGLSL = `
 float h1(float n){return fract(sin(n*127.1)*43758.5453);} float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec2 h22(vec2 p){float n=h2(p);return vec2(n,h2(p+n+7.1));} vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
@@ -635,7 +641,7 @@ vec3 coast(int w,vec2 q){float y=q.y;vec3 c;
  float cu=smoothstep(.50,.70,fbm(vec3(q.x*1.7+uT*.005+3.,y*5.,4.)));if(cu>.001)c=mix(c,mix(vec3(.60,.66,.72),vec3(.88,.87,.84),smoothstep(.40,.72,fbm(vec3(q.x*1.7+3.08,y*5.+.28,4.)))),cu*.80*smoothstep(.02,.12,y));
  // 왼쪽은 마을 뒷산. 수평선 아래는 바다
  float h=.008+.15*smoothstep(-.05,-.95,q.x)*(.7+.5*vn(vec2(q.x*4.,1.)))+.010*vn(vec2(q.x*40.,2.))*smoothstep(.0,-.2,q.x);c=mix(c,vec3(.34,.46,.54),smoothstep(.0015,-.0015,y-(q.x<0.?h:0.)));
- if(y<.0){float gl=smoothstep(.70,.92,vn(vec2(q.x*70.,y*900.+uT*1.3)))*smoothstep(.34,.0,abs(q.x-sun.x));vec3 s=mix(vec3(.20,.40,.50)+gl*.275,vec3(.56,.66,.71),smoothstep(-.01,-.10,y)*.75);c=mix(c,s,smoothstep(.0,-.002,y)*smoothstep(-.10,-.02,q.x+.05));}return c;}
+ if(y<.0){float gl=smoothstep(.70,.92,vn(vec2(q.x*70.,y*900.+uT*1.3)))*smoothstep(.34,.0,abs(q.x-sun.x));vec3 s=mix(vec3(.20,.40,.50)+gl*.275,vec3(.40,.57,.62),smoothstep(-.01,-.10,y)*.55);s=mix(s,vec3(.74,.82,.84),smoothstep(.55,.75,vn(vec2(q.x*26.,y*520.+uT*.5)))*smoothstep(-.012,-.002,y)*smoothstep(-.02,-.3,q.x)*.6);c=mix(c,s,smoothstep(.0,-.002,y));}return c;}
 /** 감겨 드는 물마루: 0보다 크면 새 하늘. 파도가 말리듯 한 바퀴 도는 동안 좁아진다 */
 float coilK(vec2 e,float z){return length(e)-2.15*pow(1.-z,1.35)*(1.-.44*fract(atan(e.y,e.x)/6.28318+z*1.3+.1));}
 vec3 lipCol(float s,float a){float n=vn(vec2(a*70.,s*2.-uT*1.5))*.6+vn(vec2(a*190.,s*4.+uT))*.4;vec3 c=mix(vec3(.010,.085,.110),vec3(.10,.44,.39),smoothstep(0.,.8,s))*(.6+.8*n);return mix(c,vec3(.68,.80,.81),smoothstep(.62,.90,s*.75+n*.45));}
@@ -702,7 +708,7 @@ vec3 skyAll(vec3 d){float az=atan(d.x,-d.z);vec2 k=cut(uCut.x,d,az,uP);vec3 c=k.
   return c+vec3(.75,.92,1.)*k.y*1.5;}
 `;
 /** 스테이지 k의 하늘 셰이더. 막의 sky 번호는 아래 목록의 차례다 */
-const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]], [DAWN, ["sPre", "sWood", "sMist", "sRise", "sCoast", "sLeaf", "sPeak", "sReed"]], [CANVAS, ["sHaze", "sRhone", "sCypress", "sDance", "sSwirl", "sField"]], [STORM, ["sHill", "sHill", "sMars", "sToy", "sToy", "sClear"]], [SALT, ["sPark", "sDeep", "sPolar", "sPolar", "sPolar", "sPolar"]], [PAPER, ["pCity", "yInk", "yFire", "ySlot", "yGlass", "yDesk"]], [CLOCK, ["wBed", "wWool", "wTea", "wKeys", "wCity", "wSeed"]], [SHELL, ["xWave", "xDeep", "xScent", "xStone", "xPull", "xFloat"]]];
+const SETS = [[HILL, ["sStar", "sSlit", "sRush", "sHeat", "sMoon", "sDawn", "sSea", "sSpace", "sFlash"]], [VEGAS, ["sStrip", "sMeteor", "sWind", "sHurricane", "sShow", "sFire"]], [SEOUL, ["sDusk", "sSleepy", "sOdd", "sTank", "sPuddle", "sRabbit"]], [DAWN, ["sPre", "sWood", "sMist", "sRise", "sCoast", "sLeaf", "sPeak", "sReed"]], [CANVAS, ["sHaze", "sRhone", "sCypress", "sDance", "sSwirl", "sField"]], [STORM, ["sHill", "sHill", "sMars", "sToy", "sToy", "sClear"]], [SALT, ["sPark", "sDeep", "sPolar", "sPolar", "sPolar", "sPolar"]], [PAPER, ["pCity", "yInk", "yFire", "ySlot", "yGlass", "yDesk"]], [CLOCK, ["wBed", "wWool", "wTea", "wKeys", "wCity", "wSeed"]], [SHELL, ["xWave", "xDeep", "xScent", "xStone", "xPull", "xFloat"]], [SEED, ["zRoot", "zSoil", "zDew", "zLeaf", "zRing", "zFrost"]], [WIND, ["vA", "vB", "vC", "vD", "vE", "vF"]], [HIDES, ["hA", "hB", "hC", "hD", "hE", "hF"]], [TINY, ["kA", "kB", "kC", "kD", "kE", "kF"]], [CHOCOS, ["cA", "cB", "cC", "cD", "cE", "cF"]], [HOTELS, ["gA", "gB", "gC", "gD", "gE", "gF"]]];
 /** 스테이지만의 하늘 전환: [부르는 줄, 그 함수] */
-const OVER = { 5: ["if(uCut.x==10&&uP>0.&&uP<1.)return clouds(d,atan(d.x,-d.z));", ""], 7: ["return turn(d,atan(d.x,-d.z));", TURN], 8: ["return hole(d,atan(d.x,-d.z));", HOLES], 9: ["return coil(d,atan(d.x,-d.z));", COIL] };
+const OVER = { 5: ["if(uCut.x==10&&uP>0.&&uP<1.)return clouds(d,atan(d.x,-d.z));", ""], 7: ["return turn(d,atan(d.x,-d.z));", TURN], 8: ["return hole(d,atan(d.x,-d.z));", HOLES], 9: ["return coil(d,atan(d.x,-d.z));", COIL], 10: ["return grow(d,atan(d.x,-d.z));", GROW], 11: ["return gust(d,atan(d.x,-d.z));", GUST], 12: ["return seek(d,atan(d.x,-d.z));", SEEK], 13: ["return shrink(d,atan(d.x,-d.z));", SHRINK], 14: ["return melt(d,atan(d.x,-d.z));", MELT], 15: ["return stay(d,atan(d.x,-d.z));", STAY] };
 export const skyGLSL = (k) => HEAD + SETS[k][0] + `vec3 sky1(int i,vec3 d,float az){${SETS[k][1].map((f, i, all) => (i < all.length - 1 ? `if(i==${i})` : "") + `return ${f}(d,az);`).join("")}}\n` + (OVER[k] ? TAIL.replace("vec3 skyAll(vec3 d){", OVER[k][1] + "vec3 skyAll(vec3 d){" + OVER[k][0]) : TAIL);
