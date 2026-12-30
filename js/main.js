@@ -3,7 +3,7 @@ import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
 import { BEND, TURNS, actAt, at, edge, roadY, slopeX, slopeY, stretch, turnX } from "./track.js";
 import { FILL, FLOW, pilot, start } from "./play.js";
 import { advance, begin, course, pack } from "./run.js";
-import { board, finished, ticket } from "./rank.js";
+import { board, finished, intro, ticket } from "./rank.js";
 import { STAGES } from "./acts.js";
 import { MPH, place, secs, t as say } from "./lang.js";
 import { U, buildWorld, setAct } from "./world.js";
@@ -20,8 +20,6 @@ import { buildSeed } from "./seed.js";
 import { buildWind } from "./wind.js";
 import { buildHide } from "./hide.js";
 import { buildTiny } from "./tiny.js";
-import { buildChoco } from "./choco.js";
-import { buildHotel } from "./hotel.js";
 import { buildPaper } from "./paper.js";
 import { buildHome, cue } from "./home.js";
 import { buildTricks } from "./tricks.js";
@@ -38,7 +36,8 @@ const { buildSalt } = STAGES.some((q) => q.key === "salt") ? await import("./sal
 const actOf = (s) => (STAGES[stage].cuts ? Math.max(0, STAGES[stage].cuts.findLastIndex((c) => s >= c)) : actAt(s)), from = (i) => STAGES[stage].cuts?.[i] ?? edge(i);
 const world = buildWorld(gp.map((g) => g.scene)), show = buildShow(world, calm), storm = buildStorm(world, calm), _ = buildTricks(world), salt = buildSalt(world, calm), home = buildHome(world, calm), paper = buildPaper(world, calm, home), rider = buildRider(gr, gb), fx = buildFx(calm), post = buildPost(r, world.tri), sound = (() => { try { return [0, 1].map((i) => (localStorage.getItem("light-board-sound") ?? "11")[i] !== "0"); } catch { return [true, true]; } })(), audio = buildAudio([...sound]), cam = new T.PerspectiveCamera(66, 1, .1, 1200); fx.scene.add(rider.root, storm.front); world.floor = salt.floorM; let clock, shell, sprout, plain, seek, small; world.floors = { hide: (seek = buildHide(world, calm)).floorM, wind: (plain = buildWind(world, calm)).floorM, seed: (sprout = buildSeed(world, calm)).floorM, shell: (shell = buildShell(world, calm, home)).floorM, paper: paper.floorM, clock: (clock = buildClock(world, calm, home)).floorM, tiny: (small = buildTiny(world, calm)).floorM };   // 바닥까지 제 것을 쓰는 스테이지
 /** 혼자 다 갖춘 스테이지: 이름과 짓는 것 */
-const guests = [["choco", buildChoco(world, calm)], ["hotel", buildHotel(world, calm)]];
+const has = (k) => STAGES.some((q) => q.key === k), guests = [];   // 보류한 스테이지는 있을 때만 부른다
+if (has("choco")) guests.push(["choco", (await import("./choco.js")).buildChoco(world, calm)]); if (has("hotel")) guests.push(["hotel", (await import("./hotel.js")).buildHotel(world, calm)]);
 
 const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600, FULL = Math.min(devicePixelRatio, PHONE ? 2 : 1.5); let scale = FULL; const pace = buildPace(FULL);   // 느린 기기에서는 scale만 줄인다. 마지막 그림은 늘 FULL로 펴서, 필름 알갱이가 굵어지지 않는다
 const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); const out = Math.max(FULL, scale); r.setSize(Math.round(w * out), Math.round(h * out), false); post.size(Math.round(w * scale), Math.round(h * scale)); salt.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
@@ -70,12 +69,12 @@ function steerBy(c) { control = CONTROLS.includes(c) ? c : "drag"; document.body
 steerBy((() => { try { return localStorage.getItem("light-board-control"); } catch { return null; } })());
 const leveled = () => { $(`#setup [value=${hard ? "hard" : "easy"}]`).checked = true; }; leveled();
 /** 난이도: 제목 화면에서는 바로, 타던 판에서는 다음 판부터 바뀐다 */
-$("#levels").addEventListener("change", (e) => { e.stopPropagation(); hard = e.target.value === "hard"; try { localStorage.setItem("light-board-level", e.target.value); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } if (mode === "title") choose(stage); else $("#later").hidden = hard === L.hard; });
+$("#levels").addEventListener("change", (e) => { e.stopPropagation(); hard = e.target.value === "hard"; try { localStorage.setItem("light-board-level", e.target.value); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } if (mode === "title") { pick(stage); look(); } else $("#later").hidden = hard === L.hard; });
 $("#setup").addEventListener("change", (e) => { steerBy(e.target.value); if (control === "tilt") { asked = asked && tilt !== null; allow(); } try { localStorage.setItem("light-board-control", control); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } });
-/** 왼쪽, 오른쪽 단추 사이는 떼지 않고 옮겨 갈 수 있다. 숙이기나 미끄러지기에서 시작한 손가락은 내려와 돌아도 그 단추를 놓지 않는다 */
-const thumb = (e) => { const q = thumbs.get(e.pointerId); if (!q) return; const a = $("#keys [data-k=left]").getBoundingClientRect(), b = $("#keys [data-k=right]").getBoundingClientRect(); q.x = control !== "button" || (q.key && e.clientY < a.top) ? 0 : e.clientX < (a.right + b.left) / 2 ? -1 : 1; lit(); };
-const lit = () => { const q = [...thumbs.values()]; for (const b of keys.children) b.classList.toggle("on", q.some((f) => f.key === b.dataset.k || f.x === { left: -1, right: 1 }[b.dataset.k])); };
-keys.addEventListener("pointerdown", (e) => { const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return; e.preventDefault(); keys.setPointerCapture?.(e.pointerId); hand.on = true; thumbs.set(e.pointerId, { key: ["tuck", "slide"].includes(k) ? k : "", x: 0 }); thumb(e); });
+/** 단추 방식: 화면 왼쪽 반을 누르면 왼쪽, 오른쪽 반을 누르면 오른쪽. 떼지 않고 넘어가도 된다. 숙이기나 미끄러지기에서 시작한 손가락은 옆으로 밀면 그쪽으로 돈다 */
+const thumb = (e) => { const q = thumbs.get(e.pointerId); if (!q) return; const dx = e.clientX - q.from; q.x = control !== "button" ? 0 : q.key ? (Math.abs(dx) > 24 ? Math.sign(dx) : 0) : e.clientX < innerWidth / 2 ? -1 : 1; lit(); };
+const lit = () => { const q = [...thumbs.values()]; for (const b of keys.children) b.classList.toggle("on", q.some((f) => f.key === b.dataset.k)); };
+keys.addEventListener("pointerdown", (e) => { const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return; e.preventDefault(); keys.setPointerCapture?.(e.pointerId); hand.on = true; thumbs.set(e.pointerId, { key: k, x: 0, from: e.clientX }); thumb(e); });
 keys.addEventListener("pointermove", thumb); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (thumbs.delete(e.pointerId)) lit(); }); keys.addEventListener("contextmenu", (e) => e.preventDefault());
 const knobs = ["#music", "#effects"].map($), dial = () => { knobs.forEach((b, i) => { b.checked = sound[i]; }); $("#mute").classList.toggle("shut", !sound[0] && !sound[1]); };
 const turn = (i, v) => { sound[i] = v; audio.turn(i, v); dial(); try { localStorage.setItem("light-board-sound", sound.map(Number).join("")); } catch { /* 저장이 막혀도 이번에는 바뀐다 */ } };
@@ -86,14 +85,15 @@ addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.target.clos
   if (e.target.closest?.("button") && ["Space", "Enter"].includes(e.code)) return; if ([...LEFT, ...RIGHT, ...DOWN, ...UP, "Space"].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (mode !== "play") { if (["Space", "Enter"].includes(e.code) && !(mode === "end" && stroll < 1)) go(); return; } K.add(e.code); if (e.code === "Space") hop = true; if (USE.includes(e.code)) zap = true; });
 addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () => { K.clear(); pause(true); }); document.addEventListener("visibilitychange", () => document.hidden && pause(true));
 // 스테이지 고르기: 화면 전체가 미리보기다. 화살표, 눈금, 방향키, 옆으로 쓸기로 넘긴다. LOOK는 그 스테이지다운 데(m)
-const LOOK = { paper: 560, clock: 1000, shell: 150, seed: 640, wind: 640, hide: 690, tiny: 60, choco: 170, hotel: 640 }, look = () => fresh(LOOK[STAGES[stage].key] ?? 60);
+const LOOK = { paper: 560, clock: 1000, shell: 150, seed: 640, wind: 640, hide: 690, tiny: 60, choco: 170, hotel: 640 }, SHOW = 340, demoAt = () => LOOK[STAGES[stage].key] ?? 60;   // 미리 보기는 SHOW(m, 약 10초)만 보여 주고 처음으로 돌아간다. 나머지는 타야 본다
+const look = () => { const q = STAGES[stage]; fresh(demoAt()); intro(stage, hard, q.lands ? `${place(q, 0)[0]} → ${place(q, 1)[0]}` : "", () => mode === "title"); };
 const choose = (k, way = Math.sign(k - stage)) => { if (k === stage) return; pick(k); look(); for (const e of [cv, $("#stages p")]) e.animate([{ opacity: 0, transform: calm ? "none" : `translateX(${way * (e === cv ? 5 : 1.5)}%)` }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }); };
 const flip = (d) => choose((stage + d + STAGES.length) % STAGES.length, d); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.onclick = () => flip(i ? 1 : -1); });
 $("#ticks").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.ariaLabel = b.title = q.name; b.onclick = () => choose(k); return b; }));
 { let from = null; addEventListener("pointerdown", (e) => { from = mode === "title" && !e.target.closest("dialog,[popover]") ? [e.clientX, e.clientY] : null; }); addEventListener("pointerup", (e) => { const x = from && e.clientX - from[0]; if (x && mode === "title" && Math.abs(x) > 48 && Math.abs(x) > 1.5 * Math.abs(e.clientY - from[1])) flip(x < 0 ? 1 : -1); from = null; }); }
-$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = $("#save").onclick = () => board.open(stage, mode === "end" ? L.hard : hard); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); look(); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; }; $("#hop").onpointerdown = (e) => { e.preventDefault(); hop = hand.hop = true; };
+$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = () => board.open(stage, hard); $("#save").onclick = () => board.open(stage, L.hard, "save"); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); look(); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; }; $("#hop").onpointerdown = (e) => { e.preventDefault(); hop = hand.hop = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#stop").onclick = (e) => { e.currentTarget.blur(); pause(true); };
-const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight)); }); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now())); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
+const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play" && control === "button") { hand.on = true; thumbs.set(e.pointerId, { key: "", x: 0, from: 0 }); thumb(e); } else if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight)); }); cv.addEventListener("pointermove", thumb); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now())); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
 function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.on = false; if (hand.on) {
     const h = read(hand, p, performance.now()), q = [...thumbs.values()], held = (k) => q.some((f) => f.key === k), x = cl(q.reduce((a, f) => a + f.x, 0), -1, 1), w = wheel(tilt ?? 0);
     if (control === "button") return { ...press(x, held("slide") || h.brake, held("tuck"), p), jump: h.jump, item: z };
@@ -107,7 +107,7 @@ function teach() {
   try { if (localStorage.getItem("light-board-taught")) return null; } catch { /* 저장이 막히면 판마다 나온다 */ }
   const touch = COARSE.matches, way = control === "tilt" && tilt === null ? "drag" : control;
   return { i: 0, t: -3.4, ok: false, steps: [
-    { say: touch ? { drag: ["drag", "follow"], button: ["arrows", "lean"], tilt: ["tilts", "lean"] }[way] : ["← →", "lean"], did: (q) => Math.abs(q.x) > .3, at: touch && way === "button" ? "#keys [data-k=left],#keys [data-k=right]" : "" },
+    { say: touch ? { drag: ["drag", "follow"], button: ["arrows", "lean"], tilt: ["tilts", "lean"] }[way] : ["← →", "lean"], did: (q) => Math.abs(q.x) > .3, at: "" },
     { say: [touch ? "up" : "space", "jump"], did: (q) => q.jump, at: touch ? "#hop" : "" },
     { say: [touch ? "bolt" : "Shift", "flash"], did: (q) => q.item, at: "#pocket" }] };
 }
@@ -131,7 +131,7 @@ function frame(dt) {
   dt = Math.round(dt * 1e6) / 1e6; t += dt; stroll += dt; const playing = mode === "play", auto = !playing || dev.auto; let input = dev.input ? dev.input : p.done ? { x: 0, brake: p.v > 9, tuck: false, jump: false, item: false } : auto ? pilot(p, L) : hands();
   if (playing && log && !p.done) input = pack(log, input, dt);
   advance(p, L, input, dt); if (playing) guide(dt, input);
-  if (mode === "title" && p.s > L.len - 40) fresh(60);
+  if (mode === "title" && p.s > demoAt() + SHOW) { look(); cv.animate([{ opacity: 0 }, { opacity: 1 }], 600); }
   for (const e of p.ev) { if (playing) audio.ev(e);
     if (e.e === "trick" && playing) praise(e); if (e.e === "line") { kick = Math.max(kick, .9); flash = calm ? 0 : .10; post.fin.tint.value.set(1, .78, .30); }
     if (e.e === "crash") { shake = 1; flash = calm ? 0 : .22; post.fin.tint.value.set(1, .12, .10); } if (e.e === "roll") shake = Math.max(shake, .55); if (e.e === "bounce") { kick = Math.max(kick, .45); shake = Math.max(shake, .2); } if (e.e === "land") shake = Math.max(shake, .15 + e.k * .45); if (e.e === "boost") kick = Math.max(kick, .55 + e.k * .5);
@@ -196,4 +196,4 @@ let lastT = 0; r.setAnimationLoop((now) => {
   const s = pace.step(dt); if (s) { scale = s; size(); }
 });
 if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, post, draw, state: () => ({ p, L, rider, scale, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), r, setScale(v) { scale = v; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
-pick(0); fresh(60); document.body.dataset.mode = "title";
+pick(0); look(); document.body.dataset.mode = "title";
