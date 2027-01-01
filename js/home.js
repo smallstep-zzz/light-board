@@ -254,7 +254,8 @@ const fro = (w, f, k, o) => house(w, f, k, { wall: BOARD, frame: [.56, .56, .53]
       for (let k = 0; k < 5; k++) P3("llow", s + 6.5, side * (10.55 + k * 2.3), -.05, 0, [1.05, .92 + r() * .16, 1.02]);
       if (i % 13 === (side > 0 ? 3 : 9)) { P3(side > 0 ? "lmas0" : "lmas1", s, side * 40, 0, face(side) + side * .35, 1.1); for (let k = 0, x = s - 18; k < 3 + side; k++) { x += 2.2 + r() * 3.6; P3("lcyp", x, side * (30 + r() * 3), 0, r() * 6, [.8 + r() * .5, .62 + r() * .6, .8 + r() * .5]); } } if (r() < .07) P3("bbush", s, side * (24 + r() * 30), 0, r() * 6, 1.1 + r() * .4);
     },
-    nazare(i, side, s, r) {
+    nazare(i, side, s, r) {   // 마을은 파도가 오기 전(110m)에 끝난다. 그 너머에 집을 두면 파도가 올 때 가라앉는 것이 보인다
+      if (s > 104 && !(side > 0 && i === 9)) return;
       if (side > 0) {
         for (const k of [0, 6.5]) { const x = s + k + 3.25, n = Math.round(x / 6.5), run = Math.sin(n * .37) + Math.sin(n * .83 + 1); lay("swall" + (n % 11 === 7 ? 2 : run > .15 ? 1 : 0), x, 11.4, 0, 0, 1, slope(x)); } if (i === 9) lay("ncliff", s + 5, 41, -4.2, -.25, 1);
         if (r() < .34 && s < 80) lay("sboat", s + r() * 10, 27 + r() * 55, -2.7, r() * 6.3, 1.1 + r() * .6); if (r() < .4) lay("sgull", s + r() * 13, 12 + r() * 26, 9 + r() * 16, r() * 6.3, .9 + r() * .5); return;

@@ -8,10 +8,10 @@ import { STAGES, pack } from "./acts.js";
 
 const v3 = () => Array.from({ length: 13 }, () => new T.Vector3());
 export const U = {
-  uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
+  uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uTear: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
   uEnv: { value: null }, uA: { value: v3() }, uB: { value: v3() }, uFront: { value: -1e4 },
   uPl: { value: new T.Vector3() }, uFwd: { value: new T.Vector3(0, 0, -1) }, uPS: { value: new T.Vector4() }, uGlow: { value: new T.Vector3() }, uHead: { value: new T.Vector2() }, uTail: { value: 0 }, uSpark: { value: new T.Vector4() }, uPop: { value: new T.Vector3() },
-  uLook: { value: new T.Vector4(0, .3, 0, 1) }, uTurn: { value: 0 }, uSweep: { value: new T.Vector2(0, 1) }, uMoon: { value: 0 }, uDay: { value: 0 }, uSpot: { value: 0 }, uCave: { value: new T.Vector4() }, uRoom: { value: new T.Vector2(-1e4, -1e4) }, uDan: { value: new Float32Array(POINTS * 3) }, uDanX: { value: 0 }, uRain: { value: 0 }, uMoss: { value: 0 }, uMood: { value: new T.Vector3() }, uStrike: { value: new T.Vector2() }, uMars: { value: new T.Vector4(0, .4, -1, .2) }, TP: { value: partsFor(0).map((q) => new T.Vector3(...q)) }, SP: { value: fallsFor(0).map((q) => new T.Vector3(...q)) }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
+  uLook: { value: new T.Vector4(0, .3, 0, 1) }, uTurn: { value: 0 }, uAct: { value: 480 }, uSweep: { value: new T.Vector2(0, 1) }, uMoon: { value: 0 }, uDay: { value: 0 }, uSpot: { value: 0 }, uCave: { value: new T.Vector4() }, uRoom: { value: new T.Vector2(-1e4, -1e4) }, uDan: { value: new Float32Array(POINTS * 3) }, uDanX: { value: 0 }, uRain: { value: 0 }, uMoss: { value: 0 }, uMood: { value: new T.Vector3() }, uStrike: { value: new T.Vector2() }, uMars: { value: new T.Vector4(0, .4, -1, .2) }, TP: { value: partsFor(0).map((q) => new T.Vector3(...q)) }, SP: { value: fallsFor(0).map((q) => new T.Vector3(...q)) }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
 };
 export const setAct = (slot, a) => pack(a).forEach((v, k) => U[slot].value[k].fromArray(v));
 
@@ -88,8 +88,8 @@ void main(){setW(-vP.z);vec3 n=normalize(vN),v=normalize(cameraPosition-vP);if(d
  c+=RIM*rm.y*.35;c+=boardLight(vP,n)*(alb*2.2+.015);gl_FragColor=vec4(fogged(c,vP,0.),1.);}`;
 
 // 길 옆 땅의 모양. 막마다 land = [왼쪽 벼랑, 오른쪽 벼랑, 평평함, 풀 키]이고, 문 앞뒤에서 이어진다
-export const landGLSL = trackGLSL + `uniform vec4 uLand[10];
-vec4 land(float s){float x=s/480.-.5,i=floor(x);return mix(uLand[int(clamp(i,0.,9.))],uLand[int(clamp(i+1.,0.,9.))],smoothstep(.42,.58,x-i));}
+export const landGLSL = trackGLSL + `uniform vec4 uLand[10];uniform float uAct;
+vec4 land(float s){float x=s/uAct-.5,i=floor(x);return mix(uLand[int(clamp(i,0.,9.))],uLand[int(clamp(i+1.,0.,9.))],smoothstep(.42,.58,x-i));}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(fract(sin(i*91.7)*4375.5),fract(sin((i+1.)*91.7)*4375.5),f);}
 float ground(float s,float u){float e=max(0.,abs(u)-7.6);vec4 g=land(s);float r=n1(s*.021+sign(u)*7.)*n1(u*.05+s*.011),c=u<0.?g.x:g.y,k=max(0.,e-3.-4.*r);
  return roadY(s)-(e*.17+e*e*.0004)*(1.-g.z)-g.z*max(0.,e-80.)*.28+min(e*.22,14.)*(r*2.4-.5)*smoothstep(0.,30.,e)*(1.-g.z*.85)*(1.-c)-c*(k*.9+k*k*.05);}`;
@@ -98,7 +98,7 @@ void main(){vA=arc;float s=uBase+a.y,u=a.x,k=slopeX(s),l=sqrt(1.+k*k);float y=gr
 // 번개에 파인 구덩이 셋: [s, u, 반지름]. k는 가장자리가 1인 거리
 export const pitGLSL = `uniform vec4 uPits[4];float pitK(vec2 us,vec4 q){vec2 e=(us-q.yx)/max(q.z,.001);float a=atan(e.y,e.x);return length(e)/(.96+.10*sin(a*3.+q.x)+.05*sin(a*7.+q.x*2.));}
 float pitAt(vec2 us){float k=9.;for(int i=0;i<4;i++)if(uPits[i].z>.01)k=min(k,pitK(us,uPits[i]));return k;}`;
-const ROAD_FS = lightGLSL + `uniform float uBloom,uMoon;uniform vec4 uLook;varying float vA;varying vec3 vP,vT;varying vec2 vU;
+const ROAD_FS = lightGLSL + `uniform float uAct;uniform float uBloom,uMoon;uniform vec4 uLook;varying float vA;varying vec3 vP,vT;varying vec2 vU;
 void main(){float u=vU.x,s=vU.y,au=abs(u);setW(s);vec3 mx=P(5),my=P(6);float d=length(cameraPosition-vP);vec3 v=(cameraPosition-vP)/d;vec3 c;float aa=fwidth(u)*1.2,road=1.-smoothstep(7.6-aa,7.6+aa,au);
  if(road>0.){vec3 X=normalize(cross(vT,vec3(0,1,0)));vec3 n=normalize(cross(X,vT));float near=exp(-d*.05);
   float w1=vn(vec2(u*1.7,s*.24)),w2=vn(vec2(u*9.,s*1.6)),puddle=smoothstep(.38,.68,vn(vec2(u*.33,s*.07)+3.));
@@ -118,7 +118,7 @@ void main(){float u=vU.x,s=vU.y,au=abs(u);setW(s);vec3 mx=P(5),my=P(6);float d=l
   if(uMoss>.5){vec3 pa=vec3(.85,.87,.84)*(env(vec3(0,1,0),6.)*1.5+P(4)*.75+.05)*(.72+.28*w2);float ln=smoothstep(.085+aa,.055,abs(au-6.9))*smoothstep(0.,.03,abs(fract(s/5.2)-.5)-.17)+smoothstep(.075+aa,.05,au)*step(.42,fract(s/9.));c=mix(c,pa,min(1.,ln)*.92);}else{
   float edge=smoothstep(.075+aa,.05,abs(au-7.05));c+=P(2)*edge*2.4;c+=P(2)*exp(-abs(au-7.05)*2.2)*.22;
   float dash=smoothstep(.05+aa,.03,abs(u))*step(.5,fract(s/9.));c+=P(3)*dash*1.1;
-  float g=abs(mod(s+240.,480.)-240.);float ch=smoothstep(.22,.12,abs(fract((s-au*.8)/6.)-.5)-.12)*smoothstep(70.,20.,g)*step(au,5.6)*step(1.2,au);c+=P(3)*ch*.55*(.5+.5*sin(uT*9.-s*.25));}
+  float g=abs(mod(s+uAct*.5,uAct)-uAct*.5);float ch=smoothstep(.22,.12,abs(fract((s-au*.8)/6.)-.5)-.12)*smoothstep(70.,20.,g)*step(au,5.6)*step(1.2,au);c+=P(3)*ch*.55*(.5+.5*sin(uT*9.-s*.25));}
  }else{vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(n.y<0.)n=-n;float r=vn(vP.xz*.35),r2=vn(vP.xz*1.7),field=P(10).z;
   c=mix(P(0),P(1),.25+.5*r)*(env(vec3(0,1,0),6.)*1.0*my.y+P(4)*max(0.,dot(n,normalize(P(7))))*1.4)*(.6+.5*r2);c=mix(c,mix(moss(P(11),vP),vec3(.10,.13,.025)*(.4+P(11).x),uBloom*.85*exp(-d*.016))*(.55+.6*r2)*(env(vec3(0,1,0),6.)*1.5*my.y+P(4)*.8),field*.85);
   if(uMoss>.5){vec2 tg;float fw=max(length(dFdx(vP.xz)),length(dFdy(vP.xz)))*.6,tf=turf(vP.xz,fw,tg);vec3 tn=normalize(normalize(n+vec3(0.,.6,0.))-vec3(tg.x,0.,tg.y)*.85);vec3 ga=moss(P(11),vP);ga=mix(ga*vec3(.62,.70,.62),ga*vec3(1.30,1.16,1.05),smoothstep(-.34,.34,tf));ga=mix(ga,vec3(.060,.046,.034),.55*smoothstep(.20,.42,-tf+.25*(vn(vP.xz*.21)-.5)));
@@ -300,6 +300,6 @@ export function buildWorld(props) {
     const x = (local - 225) / 205, w = .5 + .55 * x + 1.4 * x * x * x; whale.visible = seaOn && Math.abs(x) < 1;   // 화면 밖에서 들어와 앞을 천천히 지나 화면 밖으로 나간다
     if (whale.visible) { const q = at(p.s + 125 - w * 50, 66 - w * 118); whale.position.set(q[0], roadY(p.s) + 21 + Math.sin(Math.min(1, Math.max(0, w)) * Math.PI) * 5, q[2]); whale.rotation.set(Math.sin(U.uT.value * .5) * .08, -Math.PI * .36, .22, "YXZ"); whale.scale.setScalar(1.9); }
   };
-  api.reset = () => { seaK = 0; last = lastBase = -1; api.rolling = []; if (canvasOn && !ruler) measure(); };
+  api.reset = () => { U.uAct.value = ACT; seaK = 0; last = lastBase = -1; api.rolling = []; if (canvasOn && !ruler) measure(); };
   return api;
 }

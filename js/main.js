@@ -1,6 +1,6 @@
 import * as T from "three";
 import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
-import { BEND, TURNS, actAt, at, edge, roadY, slopeX, slopeY, stretch, turnX } from "./track.js";
+import { ACT, BEND, TURNS, actAt, at, edge, roadY, slopeX, slopeY, stretch, turnX } from "./track.js";
 import { BALANCE } from "./balance.js";
 import { pilot, start } from "./play.js";
 import { advance, begin, course, pack } from "./run.js";
@@ -28,7 +28,7 @@ import { down, move, pad, press, read, roll, up, wheel } from "./touch.js";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage = 0, acts = STAGES[0].acts; let hard = (() => { try { return localStorage.getItem("light-board-level") === "hard"; } catch { return false; } })();   // 고른 난이도. 타고 있는 판의 난이도는 L.hard다
-const bestKey = (k, h) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "") + (h ? "" : "-easy");  // 예전 기록은 조작이 같은 어려움이 잇는다
+const bestKey = (k, h) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "") + (h ? (STAGES[k].act ? "-" + STAGES[k].act : "") : "-easy");  // 예전 기록은 조작이 같은 어려움이 잇는다
 const num = (n) => Math.round(n).toLocaleString("en-US"), store = { high: (h, v) => { const k = bestKey(stage, h) + "-score"; try { if (v !== undefined) localStorage.setItem(k, v); return +localStorage.getItem(k) || 0; } catch { return v || 0; } }, get: (h, k = stage) => { try { return +localStorage.getItem(bestKey(k, h)) || 0; } catch { return 0; } }, set: (h, v) => { try { localStorage.setItem(bestKey(stage, h), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
 const r = new T.WebGLRenderer({ canvas: $("canvas"), antialias: false, powerPreference: "high-performance" }); r.autoClear = false; r.setClearColor(0, 1);
 const load = (f) => new GLTFLoader().loadAsync(`./models/${f}.glb?v=11`), [gr, gb, ...gp] = await Promise.all(["rider-fit", "board", "props", "vegas", "alley", "dawn", "canvas"].map(load));
@@ -43,13 +43,13 @@ if (has("choco")) guests.push(["choco", (await import("./choco.js")).buildChoco(
 const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600, FULL = Math.min(devicePixelRatio, PHONE ? 2 : 1.5); let scale = FULL; const pace = buildPace(FULL);   // 느린 기기에서는 scale만 줄인다. 마지막 그림은 늘 FULL로 펴서, 필름 알갱이가 굵어지지 않는다
 const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); const out = Math.max(FULL, scale); r.setSize(Math.round(w * out), Math.round(h * out), false); post.size(Math.round(w * scale), Math.round(h * scale)); salt.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
 
-let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, bye = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0, bent = [0, 0], landed = 0, reached = 0;
+let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, tear = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, bye = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0, bent = [0, 0], landed = 0, reached = 0;
 const { FILL, FLOW, EASY, TURBO_LIGHT: SHINE, SPEED_BLUR: SMEAR } = BALANCE, dev = {};  // ?dev 로 열 때만 바깥에 보인다: 시험할 때 손과 시간을 대신한다
 const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 let told = -1;
-function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, i); U.uP.value = 0; }
+function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, U.uSky.value.z); U.uP.value = 0; }
 function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); const n = STAGES.length, t = store.get(hard, k); $("#stages b").textContent = STAGES[k].name; $("#stages small").textContent = t ? secs(t, 1) : ""; document.querySelectorAll("#ticks button").forEach((b, i) => b.setAttribute("aria-pressed", i === k)); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.ariaLabel = STAGES[(k + (i ? 1 : n - 1)) % n].name; }); }
-function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = say("light").replace("50", Math.round(FILL / (hard ? 1 : EASY))); }); log = null; told = -1; been = s > 100 ? 1 : 0; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actOf(s))); first = true; seen = 1; landed = cue.lead = 0; reached = actOf(p.s); flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
+function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = say("light").replace("50", Math.round(FILL / (hard ? 1 : EASY))); }); log = null; told = -1; been = s > 100 ? 1 : 0; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actOf(s))); first = true; seen = 1; landed = cue.lead = 0; reached = actOf(p.s); tear = U.uTear.value = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const title = (a, b, high) => { const c = $("#cap"); c.innerHTML = `<b>${a}</b><i>${b}</i>`; c.classList.toggle("high", high); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); }, caption = (i) => title(acts[i].name, `${i + 1} / ${acts.length}`, !!acts[i].late);
 let been = 0;   // 세상의 곳을 알린 횟수: 떠난 곳, 돌아온 곳
 
@@ -144,14 +144,16 @@ function frame(dt) {
   // 막 넘기기: 색은 길을 따라 지평선으로 달려가고, 하늘은 cut 모양으로 바뀐다
   // 막은 점프대에서 내려앉는 순간에 바뀐다. 100km/h면 딱 막의 경계이고, 더 느리거나 빠르면 앞뒤로 조금 옮긴다. 큰 굽이가 있는 스테이지는 도는 거리로 바뀌므로 그대로 둔다
   if (p.ev.some((e) => e.e === "land")) { landed = p.s; const o = L.things.find((o) => o.scene && p.s > o.s && p.s < o.scene); if (o) cue.lead = o.scene - p.s; }
-  const leap = !STAGES[stage].bendy && L.things.find((o) => (STAGES[stage].cuts ? STAGES[stage].cuts.includes(o.scene) : o.scene % 480 === 0) && p.s > o.s && p.s < o.scene + 30); reached = Math.max(reached, leap ? actOf(leap.scene) - (landed > leap.s ? 0 : p.air || p.onRamp || p.s < leap.scene ? 1 : 0) : actOf(p.s));
+  const leap = !STAGES[stage].bendy && L.things.find((o) => (STAGES[stage].cuts ? STAGES[stage].cuts.includes(o.scene) : o.scene % ACT === 0) && p.s > o.s && p.s < o.scene + 30); reached = Math.max(reached, leap ? actOf(leap.scene) - (landed > leap.s ? 0 : p.air || p.onRamp || p.s < leap.scene ? 1 : 0) : actOf(p.s));
   const act = Math.min(acts.length - 1, reached), local = Math.max(0, p.s - from(act));
-  if (act !== cur && front === null) { setAct("uB", acts[act]); front = p.s + 6; cutP = 0; const soft = acts[act].soft; kick = soft ? .5 : 1.5; flash = soft ? 0 : calm ? .04 : .16; post.fin.tint.value.copy(U.uB.value[2]); U.uSky.value.set(cur, act, act); U.uCut.value.x = acts[act].cut; if (STAGES[stage].bendy) { const s = edge(act); U.uSweep.value.set((Math.atan(slopeX(s - 25)) + Math.atan(slopeX(s + BEND))) / 2, acts[act].spin || TURNS[act - 1]); } seen++; if (playing) { if (!acts[act].quiet) caption(act); audio.act(act, acts[act]); } }
+  if (act !== cur && front === null) { setAct("uB", acts[act]); front = p.s + 6; cutP = 0; const soft = acts[act].soft; kick = soft ? .5 : 1.5; flash = soft ? 0 : calm ? .04 : .16; post.fin.tint.value.copy(U.uB.value[2]); U.uSky.value.set(cur, act, U.uSky.value.z); U.uCut.value.x = acts[act].cut; if (STAGES[stage].bendy) { const s = edge(act); U.uSweep.value.set((Math.atan(slopeX(s - 25)) + Math.atan(slopeX(s + BEND))) / 2, acts[act].spin || TURNS[act - 1]); } seen++; if (playing) { if (!acts[act].quiet) caption(act); audio.act(act, acts[act]); } }
   if (playing && STAGES[stage].lands && been < 2 && p.s > [4, 2690][been]) title(...place(STAGES[stage], been++), true);   // 정말 있는 곳임을 알아야 가 보고 싶어진다
   if (playing && acts[act].late < local && told < act) { told = act; caption(act); }
   if (playing && acts[act].next < local && told < act + .5) { told = act + .5; caption(act + 1); }   // 다음 막의 볼거리가 먼저 시작될 때   // 볼거리가 나올 때(late m) 맞춰 이름을 띄운다
-  if (front !== null) { const soft = acts[act].soft; front += (p.v + (soft ? 170 : 330)) * dt; cutP = STAGES[stage].bendy ? cl(local / (acts[act].sweep || 120), 0, 1) : Math.min(1, cutP + dt / (acts[act].over || (soft ? 4.5 : 1.7)));   // 큰 굽이가 있으면 도는 만큼 하늘이 바뀐다
+  if (front !== null) { const soft = acts[act].soft; front += (p.v + (soft && !(acts[act].over < 2) ? 170 : 330)) * dt; cutP = STAGES[stage].bendy ? cl(local / (acts[act].sweep || 120), 0, 1) : Math.min(1, cutP + dt / (acts[act].over || (soft ? 4.5 : 1.7)));   // 큰 굽이가 있으면 도는 만큼 하늘이 바뀐다
     U.uFront.value = front; U.uP.value = cutP; if (cutP >= 1 && front > p.s + 780) jump(act); }
+  // 비집고 들어오는 하늘: 막 중간에 한 번은 딴 하늘이, 끝나기 전에는 다음 하늘이 살짝 보였다가 닫힌다. 보이는 동안에는 바꿔치지 않는다
+  { const q = local / ACT * 480, next = q > 340, on = front === null && acts[act].tear >= 0 && ((q > 190 && q < 300) || (q > 375 && q < 425)); tear = on ? Math.min(1, tear + dt / .55) : Math.max(0, tear - dt / .4); if (tear < .05) U.uSky.value.z = next ? (act + 1) % acts.length : acts[act].tear ?? 0; U.uTear.value = tear * tear * (3 - 2 * tear); }
 
   U.uT.value = t; if (show.update(p, acts[act], local, dt, t) && playing) audio.ev({ e: "thunder" }); U.uBeat.value = playing ? audio.pulse() : .3 + .3 * Math.sin(t * 4);
   const wx = storm.update(p, acts, cur, act, cam, dt, t, STAGES[stage].key === "storm"); if (wx.boom && playing) audio.ev({ e: wx.boom }); if (wx.boom === "blast") { flash = calm ? .05 : .5; post.fin.tint.value.set(1, .62, .25); kick = calm ? 0 : 1; } if (["thud", "strike", "smack"].includes(wx.boom) && !calm) kick = wx.boom === "strike" ? .5 : .9; shake = Math.max(shake, wx.shake);

@@ -3,7 +3,8 @@
 const TAU = Math.PI * 2;
 export function sin(x) { x -= Math.round(x / TAU) * TAU; const q = -x * x; let r = 1; for (let n = 18; n > 1; n -= 2) r = 1 + r * q / (n * (n + 1)); return x * r; }
 export const cos = (x) => sin(x + Math.PI / 2);
-export const ACT = 480, HALF = 6.6;
+/** 막 하나의 길이(m). 스테이지의 act가 바꾼다(span). 가져다 쓰는 쪽에도 바뀐 값이 보인다 */
+export let ACT = 480; export const span = (n = 480) => { ACT = n; }, HALF = 6.6;
 const X = [[30, .009, 0], [12, .021, 1.3], [3.5, .045, .4]], Y = [[3.2, .019, .5], [1.1, .051, 0]], DROP = .17;
 const sum = (T, s, d) => T.reduce((a, [k, f, p]) => a + (d === 0 ? k * sin(s * f + p) : d === 1 ? k * f * cos(s * f + p) : -k * f * f * sin(s * f + p)), 0);
 /** 큰 굽이: 켜진 스테이지에서만 막이 바뀌는 자리마다 길이 약 100도 꺾인다. TURNS는 꺾이는 쪽(+ 오른쪽)이고, 하늘 전환도 이 표를 쓴다.

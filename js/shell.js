@@ -117,10 +117,10 @@ export function buildShell(world, calm, home) {
       `uniform float uWorld,uT;varying vec2 q;varying vec3 vP;varying float vK;void main(){float r=length(q),a;vec3 c;if(uWorld==1.){a=smoothstep(1.,.1,r)*.5;c=vec3(.45,.95,.90);}else if(uWorld==2.){vec2 e=q;e.x*=1.3+.8*sin(uT*1.7+vK*40.);a=smoothstep(1.,.85,length(e*vec2(1.,.75+.3*e.y)))*.8;c=mix(vec3(.75,.30,.42),vec3(.80,.55,.40),fract(vK*7.));}else{a=smoothstep(1.,.92,r)*(.16+.55*smoothstep(.6,1.,r)+.8*smoothstep(.30,.12,length(q-vec2(-.35,.4))));c=vec3(.72,.86,1.);}a*=smoothstep(2.,7.,distance(vP,cameraPosition));gl_FragColor=vec4(c*.75,a);}`, { transparent: true, depthWrite: false, side: T.DoubleSide })); m.frustumCulled = false; m.visible = false; scene.add(m); world.drift = m; }
 
   const floorM = mat(landGLSL + HOME_RISE + `attribute vec2 a;varying vec3 vP;varying vec2 vU;varying float vH;uniform float uBase,uT,uFront,uCur;void main(){float s=uBase+a.y,u=a.x,k=slopeX(s),l=sqrt(1.+k*k),y=ground(s,u),e=max(0.,abs(u)-8.2),wd=clamp(floor(s/480.),0.,5.);if(wd>uCur+.5&&s>uFront)wd=uCur;vH=0.;
-    float hs=homeAt(s);y+=hRise(u,s)*hs;
-    if(hs>.5){}
+    float hs=homeAt(s);if(u<0.&&wd==0.)hs*=1.-smoothstep(112.,138.,s);y+=hRise(u,s)*hs;
     // 파도 밑: 길옆은 물이고, 오른쪽 벽으로 끌려 올라간다
-    else if(wd==0.)y+=min(1.,e*.2)*(-.7+.35*sin(s*.16-uT*1.4+u*.3)+.2*sin(s*.31+u*.5+uT*2.));
+    if(wd==0.)y+=(1.-hs)*min(1.,e*.2)*(-.7+.35*sin(s*.16-uT*1.4+u*.3)+.2*sin(s*.31+u*.5+uT*2.));
+    else if(hs>.5){}
     else if(wd==1.)y+=min(1.,e*.06)*(n1(s*.045+u*.11)*4.5+n1(u*.16-s*.02)*2.5-1.2);
     else if(wd==3.)y+=min(1.,e*.075)*(3.1*sin(s*.056+u*.10+1.2*sin(u*.05))+1.9*sin(u*.17-s*.043)+2.2);
     else if(wd==5.)y-=min(1.,e*.2)*.8;
@@ -131,7 +131,7 @@ export function buildShell(world, calm, home) {
      vec3 E=env(up,6.)*1.2*P(6).y+P(4)*.45,r=reflect(-v,normalize(up+vec3((br-.5)*.10,0.,0.))),c=vec3(0.),o=vec3(0.),a=vec3(.05);r.y=abs(r.y);
      float hx=s+2.*vn(vP.xz*.5)-(W==0?uReal.x:uReal.y);bool hm=W==0?hx>0.:W==5&&hx<0.;
      if(hm){c=homeFloor(u,s,vP,d,a);o=c;
-      if(uHome<4.5){if(u>11.5){o=sea(vP,v,d,vec3(.012,.115,.145),.42);float sh=u-15.5-1.6*sin(s*.23+uT*.7)-1.2*sin(s*.09-uT*.5),fo=smoothstep(2.2,.0,abs(sh))*smoothstep(.34,.66,vn(vP.xz*vec2(1.6,1.2)+uT*.3));o=mix(o,vec3(.62,.66,.66),fo*.7);}}
+      if(uHome<4.5){if(u>11.5||(u<0.&&s>128.+5.*vn(vP.xz*.22))){o=sea(vP,v,d,vec3(.012,.115,.145),.42);float sh=u-15.5-1.6*sin(s*.23+uT*.7)-1.2*sin(s*.09-uT*.5),fo=smoothstep(2.2,.0,abs(sh))*smoothstep(.34,.66,vn(vP.xz*vec2(1.6,1.2)+uT*.3));o=mix(o,vec3(.62,.66,.66),fo*.7);}}
       // 가장 작은 파도: 얇은 물결이 나무 길 위로 밀려왔다 물러나며 가장자리만 빛난다
       else if(au<7.7){float l=7.5-au,rc=.5+3.6*vn(vec2(s*.085+(u<0.?40.:0.),uT*.42))*(.65+.35*sin(uT*1.1+s*.05)),fi=smoothstep(rc,rc-.5,l),br=smoothstep(.28,.66,vn(vP.xz*vec2(2.1,2.6)+uT*.2)*.6+vn(vP.xz*6.)*.4),cr=exp(-pow((l-rc)*2.6,2.));vec2 sp=floor(vP.xz*7.),w=vec2(u-uPS.y,s-uPS.x);float sk=step(.955,h2(sp))*smoothstep(.45,.1,length(fract(vP.xz*7.)-.5))*(.5+.5*sin(uT*4.+h2(sp+3.)*40.)),wk=exp(-w.x*w.x*2.2)*exp(-pow((w.y-1.)*.16,2.))*uPS.w;float gl=cr*br*1.15+fi*(sk*1.5+.10*br)+wk*br*.55;c=mix(c,c*.45+env(reflect(-v,up),2.)*.35,fi*.8)+mix(vec3(.010,.20,.85),vec3(.20,.85,1.),smoothstep(.3,1.1,gl))*gl;}
       // 바다 반딧불이: 물결이 부서지는 데와 보드가 지나간 데만 파랗게 빛난다

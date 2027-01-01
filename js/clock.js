@@ -2,7 +2,7 @@
 // 막 사이에는 구멍이 있다. 구멍 안으로만 다음 세계가 보이고, 지금 세계는 비틀리며 빨려 든다
 import * as T from "three";
 import { ACT, at } from "./track.js";
-import { KNIT, TAME } from "./sky.js";
+import { KNIT, TAME, UNDER } from "./sky.js";
 import { HOME_FLOOR, HOME_RISE, real } from "./home.js";
 import { U, add, landGLSL, lightGLSL, mat } from "./world.js";
 import { box, pipe, weld } from "./parts.js";
@@ -183,7 +183,7 @@ void main(){float s=uPS.x-14.+a.x*a.x*420.;vec3 p=way(s),t=normalize(way(s+.5)-p
     y+=hRise(u,s)*homeAt(s);
     float sn=smoothstep(1440.,1460.,s)*smoothstep(1920.,1900.,s)*min(1.,e*.12);y+=sn*(1.2+1.5*sin(s*.045+u*.13)+.9*sin(u*.21-s*.021));
     vec3 p=vec3(roadX(s)+u/l,y,-s+u*k/l);vP=p;vU=vec2(u,s);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    LAMPS + HOME_FLOOR + `varying vec3 vP;varying vec2 vU;varying float vH;uniform float uBeat;uniform vec4 uLook;
+    LAMPS + HOME_FLOOR + UNDER + `varying vec3 vP;varying vec2 vU;varying float vH;uniform float uBeat;uniform vec4 uLook;
     float blk(float k){k=mod(k,7.);return k==2.||k==6.?0.:1.;}
     void main(){float u=vU.x,s=vU.y,au=abs(u),wd=floor(s/480.);if(shut(vP))wd-=1.;int W=int(clamp(wd,0.,5.));setW(s);vec3 up=vec3(0.,1.,0.),L=normalize(P(7)+vec3(0.,.25,.55)),q=cameraPosition-vP;float d=length(q),aa=fwidth(u)*1.2,fs=fwidth(s)*1.2;vec3 v=q/d,N=normalize(cross(dFdx(vP),dFdy(vP)));if(N.y<0.)N=-N;
      float road=1.-smoothstep(7.55-aa,7.55+aa,au),fr=pow(clamp(1.-v.y,0.,1.),4.),br=vn(vec2(u*24.,s*.35))*.6+vn(vec2(u*70.,s*1.1))*.4*exp(-d*.08),rim=smoothstep(.05+aa,.025,abs(au-7.15)),dash=smoothstep(.05+aa,.03,au)*step(.5,fract(s/5.));
@@ -204,7 +204,7 @@ void main(){float s=uPS.x-14.+a.x*a.x*420.;vec3 p=way(s),t=normalize(way(s+.5)-p
       float n=vn(vP.xz*.5)*.6+vn(vP.xz*2.1)*.4;o=vec3(.30,.36,.50)*(.82+.25*n)*(env(up,5.)*1.3+P(4)*(.18+.80*max(0.,dot(N,L))))+vec3(.02,.03,.06);o+=vec3(.6,.85,1.)*step(.985,h2(floor(vP.xz*9.)))*exp(-d*.06)*.8;}
      else if(W==4){a=vec3(.020,.022,.034);float pd=smoothstep(.40,.66,vn(vec2(u*.33,s*.07)+3.));c=a*E+env(r,mix(3.2,.6,pd))*(.16+.55*fr)*mix(.6,1.1,pd);
       // 발밑의 하늘: 구름과 달
-      float az=atan(-v.x,v.z)-uLook.z,y=v.y;vec3 dn=-v;vec2 cl=dn.xz/max(.05,-dn.y)*.55+vec2(uT*.03,-cameraPosition.z*-.004);float m=fbm(vec3(cl,uT*.03));o=mix(vec3(.34,.145,.30),vec3(.060,.055,.17),smoothstep(-.01,.07,y));o=mix(o,vec3(.005,.009,.040),smoothstep(.05,.30,y));o+=vec3(.40,.28,.50)*smoothstep(.48,.80,m)*.40*smoothstep(.0,.08,y);vec2 mq=vec2(abs(az)-.52,y-.155);float mr=length(mq);o=mix(o,vec3(.88,.84,.70)*(.55+.4*fbm(vec3(mq*14.,3.))),smoothstep(.084,.080,mr)*step(az,0.));o+=vec3(.6,.6,.8)*.22*exp(-mr*7.)*step(az,.3);o+=vec3(.8,.9,1.)*step(.9965,h2(floor(dn.xy/max(.1,abs(dn.z))*190.)))*.7*(1.-smoothstep(.4,.7,m));o+=P(2)*.35*exp(-(au-7.5)*2.2);}
+      o=under(-v,atan(-v.x,v.z)-uLook.z,cameraPosition.z);o+=P(2)*.35*exp(-(au-7.5)*2.2);}
      else{float n=vn(vU*vec2(1.7,.9))*.6+vn(vU*vec2(6.,3.7))*.4;a=vec3(.27,.205,.145)*(.70+.5*n);c=a*E;float st=vn(vP.xz*vec2(5.,2.))*.5+vn(vP.xz*vec2(13.,5.))*.5*exp(-d*.03),bg=vn(vP.xz*.09);o=mix(vec3(.060,.115,.030),vec3(.20,.21,.060),bg)*(.45+1.0*st)*(env(up,5.)*1.6+P(4)*(.45+.6*st));o+=vec3(1.,.74,.10)*step(.972,h2(floor(vP.xz*2.4)))*smoothstep(.35,.1,length(fract(vP.xz*2.4)-.5))*exp(-d*.025)*.5;o+=vec3(.92,.86,.74)*step(.965,h2(floor(vP.xz*1.1)+7.))*smoothstep(.30,.12,length(fract(vP.xz*1.1)-.5))*.42;}
      if(W!=1&&!hm){c+=P(2)*rim*(W==2?.55:.85)+P(3)*dash*(W==3?.0:.5);}
      vec2 du=vU-uPS.yx;c*=1.-.60*exp(-(du.x*du.x*18.+du.y*du.y*2.2))*uPS.w;if(W!=4&&!hm)o*=1.-.50*exp(-(au-7.5)*1.6);c=mix(o,c,road);if(W==0||W==5)c+=vec3(1.,.70,.32)*(W==0?.9:.45)*exp(-abs(hx)*.7)*step(abs(hx),30.);
