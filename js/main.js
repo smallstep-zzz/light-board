@@ -1,7 +1,8 @@
 import * as T from "three";
 import { GLTFLoader } from "../vendor/loaders/GLTFLoader.js";
 import { BEND, TURNS, actAt, at, edge, roadY, slopeX, slopeY, stretch, turnX } from "./track.js";
-import { FILL, FLOW, pilot, start } from "./play.js";
+import { BALANCE } from "./balance.js";
+import { pilot, start } from "./play.js";
 import { advance, begin, course, pack } from "./run.js";
 import { board, finished, intro, ticket } from "./rank.js";
 import { STAGES } from "./acts.js";
@@ -42,13 +43,13 @@ if (has("choco")) guests.push(["choco", (await import("./choco.js")).buildChoco(
 const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600, FULL = Math.min(devicePixelRatio, PHONE ? 2 : 1.5); let scale = FULL; const pace = buildPace(FULL);   // 느린 기기에서는 scale만 줄인다. 마지막 그림은 늘 FULL로 펴서, 필름 알갱이가 굵어지지 않는다
 const size = () => { const w = innerWidth, h = innerHeight; r.setPixelRatio(1); const out = Math.max(FULL, scale); r.setSize(Math.round(w * out), Math.round(h * out), false); post.size(Math.round(w * scale), Math.round(h * scale)); salt.size(Math.round(w * scale), Math.round(h * scale)); cam.aspect = w / h; }; addEventListener("resize", size); size();
 
-let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, tear = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, bye = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0, bent = [0, 0], landed = 0, reached = 0;
-const dev = {};  // ?dev 로 열 때만 바깥에 보인다: 시험할 때 손과 시간을 대신한다
+let mode = "title", seed = 7, L = course(seed, 0), p = start(), t = 0, cur = 0, front = null, cutP = 1, flash = 0, kick = 0, punch = 0, shake = 0, camX = new T.Vector3(), camL = new T.Vector3(), camRoll = 0, bye = 0, pitch = 0, first = true, seen = 1, headI = 1, blink = 0, stroll = 0, bent = [0, 0], landed = 0, reached = 0;
+const { FILL, FLOW, EASY, TURBO_LIGHT: SHINE, SPEED_BLUR: SMEAR } = BALANCE, dev = {};  // ?dev 로 열 때만 바깥에 보인다: 시험할 때 손과 시간을 대신한다
 const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 let told = -1;
 function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, i); U.uP.value = 0; }
 function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); const n = STAGES.length, t = store.get(hard, k); $("#stages b").textContent = STAGES[k].name; $("#stages small").textContent = t ? secs(t, 1) : ""; document.querySelectorAll("#ticks button").forEach((b, i) => b.setAttribute("aria-pressed", i === k)); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.ariaLabel = STAGES[(k + (i ? 1 : n - 1)) % n].name; }); }
-function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = hard ? say("light") : say("light").replace("50", "100"); }); log = null; told = -1; been = s > 100 ? 1 : 0; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actOf(s))); first = true; seen = 1; landed = cue.lead = 0; reached = actOf(p.s); tear = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
+function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = say("light").replace("50", Math.round(FILL / (hard ? 1 : EASY))); }); log = null; told = -1; been = s > 100 ? 1 : 0; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actOf(s))); first = true; seen = 1; landed = cue.lead = 0; reached = actOf(p.s); flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const title = (a, b, high) => { const c = $("#cap"); c.innerHTML = `<b>${a}</b><i>${b}</i>`; c.classList.toggle("high", high); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); }, caption = (i) => title(acts[i].name, `${i + 1} / ${acts.length}`, !!acts[i].late);
 let been = 0;   // 세상의 곳을 알린 횟수: 떠난 곳, 돌아온 곳
 
@@ -135,8 +136,8 @@ function frame(dt) {
   for (const e of p.ev) { if (playing) audio.ev(e);
     if (e.e === "trick" && playing) praise(e); if (e.e === "line") { kick = Math.max(kick, .9); flash = calm ? 0 : .10; post.fin.tint.value.set(1, .78, .30); }
     if (e.e === "crash") { shake = 1; flash = calm ? 0 : .22; post.fin.tint.value.set(1, .12, .10); } if (e.e === "roll") shake = Math.max(shake, .55); if (e.e === "bounce") { kick = Math.max(kick, .45); shake = Math.max(shake, .2); } if (e.e === "land") shake = Math.max(shake, .15 + e.k * .45); if (e.e === "boost") kick = Math.max(kick, .55 + e.k * .5);
-    if (e.e === "turbo") { kick = Math.max(kick, .5); flash = calm ? 0 : .05; post.fin.tint.value.set(1, .75, .25); } if (e.e === "smash") { shake = Math.max(shake, .4); flash = calm ? 0 : .12; }
-    if (e.e === "burst") { kick = 1.3; flash = calm ? .05 : .30; post.fin.tint.value.copy(U.uB.value[2]); }
+    if (e.e === "turbo") { kick = Math.max(kick, .5); flash = calm ? 0 : .07 * SHINE; post.fin.tint.value.set(1, .75, .25); } if (e.e === "smash") { shake = Math.max(shake, .4); flash = calm ? 0 : .12; }
+    if (e.e === "burst") { kick = 1.3; }
     if (e.e === "finish" && playing) { finish = 2.2; sent = finished(run, stage, L.hard, log); sent.catch(() => {}); } }
   if (playing && finish > 0 && (finish -= dt) <= 0) results();
 
@@ -151,19 +152,16 @@ function frame(dt) {
   if (playing && acts[act].next < local && told < act + .5) { told = act + .5; caption(act + 1); }   // 다음 막의 볼거리가 먼저 시작될 때   // 볼거리가 나올 때(late m) 맞춰 이름을 띄운다
   if (front !== null) { const soft = acts[act].soft; front += (p.v + (soft ? 170 : 330)) * dt; cutP = STAGES[stage].bendy ? cl(local / (acts[act].sweep || 120), 0, 1) : Math.min(1, cutP + dt / (acts[act].over || (soft ? 4.5 : 1.7)));   // 큰 굽이가 있으면 도는 만큼 하늘이 바뀐다
     U.uFront.value = front; U.uP.value = cutP; if (cutP >= 1 && front > p.s + 780) jump(act); }
-  // 어긋난 하늘: 막 중간에 한 번, 그리고 빛을 터뜨릴 때
-  const mid = front === null && !STAGES[stage].bendy && !acts[act].soft && ((!acts[act].show.includes("sea") && local > 190 && local < 300) || (local > 375 && local < 425)), want = STAGES[stage].bendy ? 0 : p.burst > 0 ? 1 : mid ? 1 : 0; tear = want ? Math.min(1, tear + dt / .55) : Math.max(0, tear - dt / .4);
-  if (tear < .02 || p.ev.some((e) => e.e === "burst")) { U.uSky.value.z = p.burst > 0 ? (act + 4) % acts.length : local > 340 ? (act + 1) % acts.length : acts[act].tear; U.uCut.value.y = p.burst > 0 ? 9 : 0; } U.uTear.value = tear * tear * (3 - 2 * tear);
 
   U.uT.value = t; if (show.update(p, acts[act], local, dt, t) && playing) audio.ev({ e: "thunder" }); U.uBeat.value = playing ? audio.pulse() : .3 + .3 * Math.sin(t * 4);
-  const wx = storm.update(p, acts, cur, act, cam, dt, t, STAGES[stage].key === "storm"); U.uTear.value *= 1 - (wx.look || 0); if (wx.boom && playing) audio.ev({ e: wx.boom }); if (wx.boom === "blast") { flash = calm ? .05 : .5; post.fin.tint.value.set(1, .62, .25); kick = calm ? 0 : 1; } if (["thud", "strike", "smack"].includes(wx.boom) && !calm) kick = wx.boom === "strike" ? .5 : .9; shake = Math.max(shake, wx.shake);
+  const wx = storm.update(p, acts, cur, act, cam, dt, t, STAGES[stage].key === "storm"); if (wx.boom && playing) audio.ev({ e: wx.boom }); if (wx.boom === "blast") { flash = calm ? .05 : .5; post.fin.tint.value.set(1, .62, .25); kick = calm ? 0 : 1; } if (["thud", "strike", "smack"].includes(wx.boom) && !calm) kick = wx.boom === "strike" ? .5 : .9; shake = Math.max(shake, wx.shake);
   const sheet = paper.update(p, STAGES[stage].key === "paper"), game = seek.update(p, cam, STAGES[stage].key === "hide"); if (game >= 0) wx.look = seek.look; shake = Math.max(shake, seek.shake);
   const sea = salt.update(p, dt, STAGES[stage].key === "salt"); if (sea.boom && playing) audio.ev({ e: sea.boom }); shake = Math.max(shake, sea.shake || 0);
   const a = acts[act], sp = p.v / 60; U.uPS.value.set(p.s, p.u, sp, cl(1 - p.h * .6, 0, 1));
   // 보드 불빛: 실용(앞길·브레이크·방향)과 멋(반대색·힘·빛 방출)
   blink = p.warn > .15 ? .5 + .5 * Math.sign(Math.sin(t * (14 + p.warn * 16))) : 0; headI = ease(headI, (sea.head ?? a.head) * (1 + .5 * (p.burst > 0)), 3, dt); U.uHead.value.set(headI * (p.hurt > 0 ? .4 + .6 * (Math.sin(t * 50) > 0) : 1), blink * .9);
   U.uTail.value = ease(U.uTail.value, input.brake ? 1.5 : .22, 14, dt);
-  const ch = p.charge, l = rider.lit, power = .5 + p.light * 1.5 + (p.boost > 0 ? 1.2 : 0) + 2.1 * p.rush + (p.burst > 0 ? 2.2 : 0) + ch * .8; tmp.fromArray(a.glow); if (ch > .3) tmp.lerp(tmp2.set(1, .07, .42), cl((ch - .3) * 2, 0, .9)); if (p.turbo > 0) tmp.set(1, .66, .12); else if (p.burst > 0) tmp.set(.5 + .5 * Math.sin(t * 7), .35 + .3 * Math.sin(t * 7 + 2), .6 + .4 * Math.sin(t * 7 + 4)); glow.lerp(tmp.multiplyScalar(power * (1 + .08 * Math.sin(t * 9))), 1 - Math.exp(-9 * dt)); U.uGlow.value.copy(glow); U.uTrail.value = .18 + .55 * (p.boost > 0 || p.burst > 0) + .42 * p.rush + ch * .4;
+  const ch = p.charge, l = rider.lit, power = .5 + p.light * 1.5 + (p.boost > 0 ? 1.2 : 0) + 3 * SHINE * p.rush + (p.burst > 0 ? 2.2 : 0) + ch * .8; tmp.fromArray(a.glow); if (ch > .3) tmp.lerp(tmp2.set(1, .07, .42), cl((ch - .3) * 2, 0, .9)); if (p.turbo > 0) tmp.set(1, .66, .12); else if (p.burst > 0) tmp.set(.5 + .5 * Math.sin(t * 7), .35 + .3 * Math.sin(t * 7 + 2), .6 + .4 * Math.sin(t * 7 + 4)); glow.lerp(tmp.multiplyScalar(power * (1 + .08 * Math.sin(t * 9))), 1 - Math.exp(-9 * dt)); U.uGlow.value.copy(glow); U.uTrail.value = .18 + .55 * (p.boost > 0 || p.burst > 0) + .6 * SHINE * p.rush + ch * .4;
   l.underglow.copy(glow).multiplyScalar(3); l.headlamp.set(.8, .95, 1).lerp(tmp2.set(1, .25, .02), blink).multiplyScalar(2 + headI * 5); l.taillamp.set(1, .03, .03).multiplyScalar(U.uTail.value * 6);
   const sig = (d) => Math.max(0, d) * (.7 + .3 * Math.sin(t * 20)); l.sideL.copy(glow).multiplyScalar(.5).add(tmp2.set(1, .5, .05).multiplyScalar(sig(-p.steer) * 3)); l.sideR.copy(glow).multiplyScalar(.5).add(tmp2.set(1, .5, .05).multiplyScalar(sig(p.steer) * 3));
   l.wheelglow.set(.13, .78, 1).lerp(tmp2.set(1, .5, .05), cl(ch * 2.4, 0, 1)).lerp(tmp2.set(1, .07, .42), cl(ch * 2.2 - 1.1, 0, 1)).multiplyScalar(1.6 + sp * 2 + ch * 4);
@@ -180,8 +178,8 @@ function frame(dt) {
   const portrait = cam.aspect < 1 ? 14 : 0; const senses = clock.update(p, cam, STAGES[stage].key === "clock"); cam.fov = 60 + fast * 15 + (calm ? 0 : punch * 11 + p.rush * 9) + portrait + senses.pull * 16;   // 구멍 앞에서는 시야가 벌어지며 끌려간다
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   U.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); const kx = slopeX(p.s + 40); tmp.set(kx, .03, -1).normalize(); U.uVP.value.copy(tmp); tmp.multiplyScalar(500).add(cam.position).project(cam);
-  post.blur.vp.value.set(tmp.x * .5 + .5, tmp.y * .5 + .5); const crisp = STAGES[stage].key === "tiny" ? .2 : 1; post.blur.k.value = calm ? .01 : (.012 + Math.min(1.6, fast * fast) * .075 + punch * .05 + p.rush * .042) * crisp; /* 점점 작게는 길가를 또렷하게 본다 */ post.blur.z.value = calm ? 0 : (front !== null ? Math.sin(cutP * Math.PI) * (acts[act].soft ? .012 * crisp : .05) : 0) + senses.pull * .035; post.blur.t.value = t % 10;
-  const f = post.fin; f.soft.value = STAGES[stage].key === "salt" ? 1 : 0; f.t.value = t; f.ca.value = (.012 + fast * .018 + punch * .05 + p.rush * .021 + shake * .05) * crisp; f.flash.value = flash; f.leak.value = ease(f.leak.value, (a.leak + (p.burst > 0 ? .8 : 0) + .03) * (1 - (wx.look || 0)), 2, dt); f.fade.value = (mode === "pause" ? .35 : 1);
+  post.blur.vp.value.set(tmp.x * .5 + .5, tmp.y * .5 + .5); const crisp = STAGES[stage].key === "tiny" ? .2 : 1; post.blur.k.value = calm ? .01 : (.012 + (Math.min(1.6, fast * fast) * .075 + punch * .05 + p.rush * .06 * SHINE) * SMEAR) * crisp; /* 점점 작게는 길가를 또렷하게 본다 */ post.blur.z.value = calm ? 0 : (front !== null ? Math.sin(cutP * Math.PI) * (acts[act].soft ? .012 * crisp : .05) : 0) + senses.pull * .035; post.blur.t.value = t % 10;
+  const f = post.fin; f.soft.value = STAGES[stage].key === "salt" ? 1 : 0; f.t.value = t; f.ca.value = (.012 + (fast * .018 + punch * .05 + p.rush * .03 * SHINE) * SMEAR + shake * .05) * crisp; f.flash.value = flash; f.leak.value = ease(f.leak.value, (a.leak + (p.burst > 0 ? .8 : 0) + .03) * (1 - (wx.look || 0)), 2, dt); f.fade.value = (mode === "pause" ? .35 : 1);
   world.update(p, L, act, local, cam, dt);
   const tide = shell.update(p, cam, STAGES[stage].key === "shell"); const grown = sprout.update(p, cam, STAGES[stage].key === "seed"); const gale = plain.update(p, cam, STAGES[stage].key === "wind"), scale0 = small.update(p, cam, STAGES[stage].key === "tiny"); let guest = -1; guests.forEach(([key, g], i) => { const w = g.update(p, cam, STAGES[stage].key === key); if (w >= 0) guest = 50 + i * 6 + w; shake = Math.max(shake, g.shake); }); post.fin.toy.value = small.toy; shake = Math.max(shake, small.shake); audio.update(p, playing, wx.rain, guest >= 0 ? guest : scale0 >= 0 ? 44 + scale0 : game >= 0 ? 38 + game : gale >= 0 ? 30 + gale : grown >= 0 ? 22 + grown : tide >= 0 ? 14 + tide : sheet.world < 0 ? senses.world : 6 + sheet.world); for (const c of [sheet.cue, senses.cue, shell.cue, sprout.cue, plain.cue, seek.cue, small.cue, ...guests.map((g) => g[1].cue)]) if (c && playing) audio.ev({ e: c }); if (senses.key >= 0 && playing) audio.ev({ e: "key", k: senses.key, u: p.u });
 }
@@ -195,5 +193,11 @@ let lastT = 0; r.setAnimationLoop((now) => {
   const dt = (now - lastT) / 1000; lastT = now; if (dev.hold) return; if (mode !== "pause") frame(cl(dt, .001, .05)); draw(); ui();
   const s = pace.step(dt); if (s) { scale = s; size(); }
 });
-if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, post, draw, state: () => ({ p, L, rider, scale, mode, cur, tear, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), r, setScale(v) { scale = v; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
+if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, post, draw, state: () => ({ p, L, rider, scale, mode, cur, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), r, setScale(v) { scale = v; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
 pick(0); look(); document.body.dataset.mode = "title";
+// 달리다 처음 보이는 물건에서 멈칫하지 않게, 제목 화면에 있는 동안 셰이더를 하나씩 미리 만든다. 휴대폰은 메모리를 아끼려고 하지 않는다
+if (!COARSE.matches) {
+  const seen = new Set(), rest = [world.scene, fx.scene].flatMap((scene) => { const a = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) a.push([o, scene]); }); return a; });
+  const warm = () => { if (mode === "play") return void setTimeout(warm, 1000); let q; do q = rest.shift(); while (q && seen.has(q[0].material)); if (!q) return; seen.add(q[0].material); r.setRenderTarget(post.target); r.compile(q[0], cam, q[1]); r.setRenderTarget(null); setTimeout(warm, 60); };
+  setTimeout(warm, 1500);
+}

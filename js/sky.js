@@ -18,7 +18,7 @@ float caustic(vec2 p,float t){float c=0.;for(int i=0;i<3;i++){float f=float(i);v
 `;
 const HEAD = noiseGLSL + `
 uniform vec4 uLook;
-uniform float uT; uniform vec3 uVP; uniform ivec3 uSky; uniform ivec2 uCut; uniform float uP, uTear, uBolt, uBeat; uniform vec2 uSweep;
+uniform float uT; uniform vec3 uVP; uniform ivec3 uSky; uniform ivec2 uCut; uniform float uP, uBolt, uBeat; uniform vec2 uSweep;
 const vec3 INK=vec3(.004,.007,.028),NAVY=vec3(.010,.026,.11),BLUE=vec3(.03,.17,.8),ICE=vec3(.13,.78,1.),VIO=vec3(.42,.12,1.),MAG=vec3(1.,.07,.42),ORG=vec3(1.,.2,.02),AMB=vec3(1.,.55,.06),RED=vec3(.95,.03,.05);
 vec3 stars(vec3 d,float k,float th,float size){vec3 p=d*k,c=floor(p);vec3 h=h33(c);if(h.x>th)return vec3(0.);float r=length(fract(p)-.25-.5*h33(c+9.));float tw=.65+.35*sin(uT*(1.+h.y*3.)+h.z*40.);float m=h.y*h.y;
   vec3 tint=h.z<.6?vec3(.75,.9,1.):h.z<.8?vec3(.35,.8,1.):h.z<.92?vec3(1.,.6,.3):vec3(1.,.35,.7);return tint*tw*(smoothstep(size*(.5+m),0.,r)*(1.+5.*m)+.035*m/(r*r*40.+.04));}
@@ -703,8 +703,6 @@ vec2 cut(int m,vec3 d,float az,float p){if(p<=0.)return vec2(0.);if(p>=1.)return
   return vec2(smoothstep(-.0015,.0015,e),exp(-abs(e)*70.));}
 vec3 skyAll(vec3 d){float az=atan(d.x,-d.z);vec2 k=cut(uCut.x,d,az,uP);vec3 c=k.x<.5?sky1(uSky.x,d,az):sky1(uSky.y,d,az);
   if(uCut.x==5&&uP>0.&&uP<1.)c=mix(sky1(uSky.x,d,az),sky1(uSky.y,d,az),uP*uP*(3.-2.*uP));   // 5 천천히 번갈기
-  // 어긋난 하늘: 비스듬한 띠 모양으로 딴 하늘이 비집고 들어온다
-  if(uTear>0.){float L=az*.8+d.y*.62,w=-9.;float o=.24*uTear;for(int i=0;i<3;i++){float f=float(i);float b=o*(f==1.?1.:.38)-abs(L-(f-1.)*.72+.05*sin(uT*.6+f)-.12);w=max(w,b);}vec2 t=uCut.y==9?cut(0,d,az,uTear*.98):vec2(smoothstep(-.001,.001,w),o>.01?.8*exp(-abs(w)*320.)+.10*exp(-abs(w)*40.):0.);if(t.x>.5)c=sky1(uSky.z,d,az);k.y=max(k.y,t.y);}
   return c+vec3(.75,.92,1.)*k.y*1.5;}
 `;
 /** 스테이지 k의 하늘 셰이더. 막의 sky 번호는 아래 목록의 차례다 */

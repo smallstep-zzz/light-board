@@ -1,9 +1,9 @@
 // 한 판을 게임과 서버가 똑같이 돌리는 곳. 게임은 조작 기록만 보내고, 서버는 replay로 시간을 직접 잰다.
-// 이 파일이나 track.js, play.js, acts.js의 바람을 고치면 RULES를 올리고 서버도 다시 올린다.
+// 이 파일이나 balance.js, track.js, play.js, acts.js의 바람을 고치면 RULES를 올리고 서버도 다시 올린다.
 import { HALF, KIND, actAt, along, bend, bendy, broad, doors, edge, layout, route, sin, stretch, tricks, ACT } from "./track.js";
 import { drift, start, step } from "./play.js";
 import { STAGES } from "./acts.js";
-export const RULES = 11;
+export const RULES = 12;
 const FRAME = 4, MAXT = 600;
 
 /** hard: 어려움(바깥으로 밀림, 다이아몬드), 아니면 쉬움(길을 따라감, 동그란 빛) */

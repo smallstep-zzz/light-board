@@ -1,5 +1,6 @@
 // 하늘을 뺀 세상: 길과 땅, 소품, 장애물, 빛알, 문, 빛줄기, 물고기와 고래. 모두 uEnv(하늘 그림)의 색을 받는다.
 import * as T from "three";
+import { BALANCE } from "./balance.js";
 import { ACT, actAt, at, bend, dayAt, stormDay, tale, edge, fallsFor, partsFor, rng, roadY, slopeX, slopeY, trackGLSL } from "./track.js";
 import { noiseGLSL, skyGLSL } from "./sky.js";
 import { POINTS, across, fill } from "./dancer.js";
@@ -7,7 +8,7 @@ import { STAGES, pack } from "./acts.js";
 
 const v3 = () => Array.from({ length: 13 }, () => new T.Vector3());
 export const U = {
-  uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uTear: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
+  uT: { value: 0 }, uVP: { value: new T.Vector3(0, 0, -1) }, uSky: { value: new T.Vector3(0, 0, 0) }, uCut: { value: new T.Vector2(0, 0) }, uP: { value: 0 }, uBolt: { value: 0 }, uBeat: { value: 0 },
   uEnv: { value: null }, uA: { value: v3() }, uB: { value: v3() }, uFront: { value: -1e4 },
   uPl: { value: new T.Vector3() }, uFwd: { value: new T.Vector3(0, 0, -1) }, uPS: { value: new T.Vector4() }, uGlow: { value: new T.Vector3() }, uHead: { value: new T.Vector2() }, uTail: { value: 0 }, uSpark: { value: new T.Vector4() }, uPop: { value: new T.Vector3() },
   uLook: { value: new T.Vector4(0, .3, 0, 1) }, uTurn: { value: 0 }, uSweep: { value: new T.Vector2(0, 1) }, uMoon: { value: 0 }, uDay: { value: 0 }, uSpot: { value: 0 }, uCave: { value: new T.Vector4() }, uRoom: { value: new T.Vector2(-1e4, -1e4) }, uDan: { value: new Float32Array(POINTS * 3) }, uDanX: { value: 0 }, uRain: { value: 0 }, uMoss: { value: 0 }, uMood: { value: new T.Vector3() }, uStrike: { value: new T.Vector2() }, uMars: { value: new T.Vector4(0, .4, -1, .2) }, TP: { value: partsFor(0).map((q) => new T.Vector3(...q)) }, SP: { value: fallsFor(0).map((q) => new T.Vector3(...q)) }, uLand: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
@@ -106,7 +107,7 @@ void main(){float u=vU.x,s=vU.y,au=abs(u);setW(s);vec3 mx=P(5),my=P(6);float d=l
   float F=.10+.90*pow(1.-max(0.,dot(nn,v)),3.2);vec3 re=env(normalize(r+vec3(0,.05,0)),mix(3.6,.8,puddle));
   c=P(1)*(.10+.05*w2)*(env(vec3(0,1,0),6.)*1.2+.1)+P(1)*P(4)*.10;c+=re*F*my.x*mix(.55,1.05,puddle);c+=rl*(env(vec3(0,1,0),5.)*.9+.05);
   // 바퀴 자국 결을 따라 흐르는 빛: 빠를수록 길게 보인다
-  float st=pow(vn(vec2(u*5.5+3.,s*.035-uT*.6)),5.);c+=mix(P(2),P(3),step(0.,sin(u*2.3)))*st*(.05+uPS.z*uPS.z*1.6)*my.x*.8*(1.-.88*uMoss);
+  float st=pow(vn(vec2(u*5.5+3.,s*.035-uT*.6)),5.);c+=mix(P(2),P(3),step(0.,sin(u*2.3)))*st*(.05+uPS.z*uPS.z*${(1.6 * BALANCE.SPEED_LINES).toFixed(3)})*my.x*.8*(1.-.88*uMoss);
   if(mx.z>.01)c+=P(2)*caustic(vP.xz*.30,uT)*.42*mx.z;
   c+=boardLight(vP,n)*(P(1)*.7+.09+.10*puddle);
   float du=u-uPS.y,ds=s-uPS.x;c*=1.-.65*exp(-(du*du*18.+ds*ds*2.2))*uPS.w;
@@ -153,7 +154,7 @@ export function buildWorld(props) {
   for (let j = 0; j < ss.length - 1; j++) for (let k = 0; k < us.length - 1; k++) { const o = j * us.length + k; ix.push(o, o + 1, o + us.length, o + 1, o + us.length + 1, o + us.length); }
   const rg = new T.BufferGeometry(); rg.setAttribute("a", new T.BufferAttribute(new Float32Array(a), 2)); rg.setAttribute("position", new T.BufferAttribute(new Float32Array(a.length / 2 * 3), 3)); const arcA = new T.BufferAttribute(new Float32Array(a.length / 2), 1).setUsage(T.DynamicDrawUsage); rg.setAttribute("arc", arcA); rg.setIndex(ix);
   U.uPits = { value: [0, 1, 2, 3].map(() => new T.Vector4()) };
-  const roadM = mat(ROAD_VS, ROAD_FS, { side: T.DoubleSide }), pitM = mat(ROAD_VS, ROAD_FS.replace("void main(){", pitGLSL + "void main(){float pk=pitAt(vU);if(pk<1.)discard;").replace(" gl_FragColor=vec4(fogged(c,vP", " if(pk<3.2){float mud=smoothstep(3.1,1.1,pk+1.5*(vn(vU*1.3)-.5)+.9*(vn(vU*4.7)-.5));c=mix(c,vec3(.085,.058,.038)*(.6+.8*vn(vU*9.))*(env(vec3(0,1,0),6.)*1.8+P(4)+boardLight(vP,vec3(0,1,0))),mud*.92);}\n gl_FragColor=vec4(fogged(c,vP"), { side: T.DoubleSide }), road = new T.Mesh(rg, roadM); road.frustumCulled = false; scene.add(road);
+  const roadM = mat(ROAD_VS, ROAD_FS, { side: T.DoubleSide }), pitM = mat(ROAD_VS, ROAD_FS.replace("void main(){", pitGLSL + "void main(){float pk=pitAt(vU);if(pk<1.)discard;").replace(" gl_FragColor=vec4(fogged(c,vP", " if(pk<3.2){float mud=smoothstep(3.1,1.1,pk+1.5*(vn(vU*1.3)-.5)+.9*(vn(vU*4.7)-.5));c=mix(c,vec3(.085,.058,.038)*(.6+.8*vn(vU*9.))*(env(vec3(0,1,0),6.)*1.8+P(4)+boardLight(vP,vec3(0,1,0))),mud*.92);}\n gl_FragColor=vec4(fogged(c,vP"), { side: T.DoubleSide }), road = new T.Mesh(rg, roadM); road.frustumCulled = false; road.renderOrder = 5; /* 물건에 가려질 땅은 그리지 않도록 물건 뒤에 */ scene.add(road);
 
   // 소품
   const pm = mat(PROP_VS, PROP_FS, { vertexColors: true, side: T.DoubleSide }), inst = (g, n, m = pm) => { const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; x.count = 0; scene.add(x); return x; };
@@ -233,8 +234,8 @@ export function buildWorld(props) {
   // 공기 속 빛줄기: 속도만큼 길어진다
   const LN = 220, lg = new T.InstancedBufferGeometry(); lg.index = quad.index; lg.setAttribute("position", quad.attributes.position); const lr = rng(5); lg.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(LN * 4).map(() => lr()), 4)); lg.instanceCount = LN;
   const lines = new T.Mesh(lg, mat(trackGLSL + `attribute vec4 i;uniform vec4 uPS;varying vec2 q;varying float f,vS;varying vec4 j;void main(){j=i;q=position.xy*2.;float s=uPS.x-8.+mod(i.x*300.-uPS.x*(1.+.3*i.y),300.);float len=.6+uPS.z*uPS.z*16.*(.4+i.w);float side=i.z<.5?-1.:1.;float u=side*(8.2+pow(fract(i.z*2.),2.)*46.),h=.4+i.y*i.y*24.;s+=position.y*len;vS=s;
-    float k=slopeX(s),l=sqrt(1.+k*k);vec3 p=vec3(roadX(s)+u/l,roadY(s)+h,-s+u*k/l);vec4 c=viewMatrix*vec4(p,1.);c.x+=position.x*(.05+.0016*-c.z);f=smoothstep(300.,170.,s-uPS.x)*smoothstep(.25,.7,uPS.z);gl_Position=projectionMatrix*c;}`,
-    lightGLSL + `varying vec2 q;varying float f,vS;varying vec4 j;void main(){setW(vS);vec3 c=j.y<.45?P(2):j.y<.85?P(3):vec3(1.);gl_FragColor=vec4(c*max(0.,1.-abs(q.x))*pow(max(0.,1.-abs(q.y)),1.5)*f*1.5,1.);}`, add)); lines.frustumCulled = false; scene.add(lines);
+    float k=slopeX(s),l=sqrt(1.+k*k);vec3 p=vec3(roadX(s)+u/l,roadY(s)+h,-s+u*k/l);vec4 c=viewMatrix*vec4(p,1.);c.x+=position.x*(.05+.0016*-c.z);f=smoothstep(170.,70.,s-uPS.x)*smoothstep(4.,16.,-c.z)*smoothstep(.25,.7,uPS.z);gl_Position=projectionMatrix*c;}`,
+    lightGLSL + `varying vec2 q;varying float f,vS;varying vec4 j;void main(){setW(vS);vec3 c=j.y<.45?P(2):j.y<.85?P(3):vec3(1.);gl_FragColor=vec4(c*max(0.,1.-abs(q.x))*pow(max(0.,1.-abs(q.y)),1.5)*f*${(1.5 * BALANCE.SPEED_LINES).toFixed(3)},1.);}`, add)); lines.frustumCulled = false; scene.add(lines);
   // 풀과 갈대: 한 뭉치에 줄기 다섯. 키는 막의 land가 정한다
   const RN = 5200, tuft = []; for (let b = 0; b < 5; b++) { const a = b * 1.26 + .4, x = Math.cos(a), z = Math.sin(a), l = .75 + .25 * ((b * 37 % 10) / 10); for (const [w, h] of [[-1, 0], [1, 0], [-.8, .55], [.8, .55], [0, 1]]) tuft.push(x * .10 + w * .028 * -z, h * l, z * .10 + w * .028 * x); }
   const tg = new T.InstancedBufferGeometry(); tg.setAttribute("position", new T.BufferAttribute(new Float32Array(tuft), 3)); tg.setIndex(Array.from({ length: 5 }, (_, b) => [0, 1, 2, 1, 3, 2, 2, 3, 4].map((k) => k + b * 5)).flat()); tg.setAttribute("i", new T.InstancedBufferAttribute(new Float32Array(RN * 4).map(() => lr()), 4)); tg.instanceCount = RN;
@@ -272,6 +273,7 @@ export function buildWorld(props) {
     lightGLSL + `varying vec3 vP;varying float vG;void main(){setW(-vP.z);vec3 c=vec3(.006,.07,.16)+vec3(.10,.75,.78)*.16+vec3(.55,1.,.92)*vG*2.4;gl_FragColor=vec4(mix(c,env(normalize(vP-cameraPosition),3.),.15),1.);}`, { side: T.DoubleSide })); fish.frustumCulled = false; scene.add(fish);
   const whale = new T.Mesh(geo("whale"), mat(PROP_VS.replace("vec4 w=m*", "vec3 position=position;position.y+=sin(uT*1.1-position.z*.16)*(.35+.10*max(0.,-position.z)*.6);position.y+=sin(uT*1.1+.6)*max(0.,abs(position.x)-2.4)*.22*step(-3.,position.z);vec4 w=m*"), PROP_FS, { vertexColors: true, side: T.DoubleSide })); whale.frustumCulled = false; whale.visible = false; scene.add(whale);
 
+  let seaK = 0, seaT = 0;
   /** 매 순간: 창을 옮기고 보이는 것만 다시 놓는다 */
   api.stage = (k) => { acts = STAGES[k].acts; U.uLand.value.forEach((v, i) => v.set(...landOf(i))); reeds.visible = acts.some((a) => a.land?.[3]); canvasOn = STAGES[k].key === "canvas"; stormOn = STAGES[k].key === "storm"; saltOn = STAGES[k].key === "salt"; ownOn = !!api.floors[STAGES[k].key]; skin = saltOn ? (o) => api.dress(o) : api.skins[STAGES[k].key]; lawn.visible = stormOn; road.material = ownOn ? api.floors[STAGES[k].key] : saltOn ? api.floor : stormOn ? pitM : roadM; reeds.material = stormOn ? stormGrass : STAGES[k].course ? plainGrass : ownOn ? homeGrass : reedM; tg.instanceCount = stormOn ? RN / 2 : RN; U.uMoss.value = stormOn ? 1 : 0; U.uTurn.value = saltOn ? 3 : canvasOn || stormOn || STAGES[k].course ? 1 : 0; partsFor(STAGES[k].course ?? (+STAGES[k].bendy || 0)).forEach((q, i) => U.TP.value[i].set(...q)); fallsFor(STAGES[k].course).forEach((q, i) => U.SP.value[i].set(...q));  [sky.material, api.envMat] = skyOf(k); last = -1; };
   const squash = (t) => { const k = Math.exp(-t * 5) * Math.cos(t * 24) * .55; return [1 + k * .12, 1 - k, 1 + k * .3]; };   // 튕긴 굴림대가 눌렸다 되돌아온다
@@ -294,10 +296,10 @@ export function buildWorld(props) {
     n = 0; kinds.item.count = 0; const ia = itG.attributes.i.array; for (let i = p.ii; i < L.items.length && n < 12 && L.items[i].s < p.s + 340; i++) { const o = L.items[i]; if (o.taken) continue; const h = o.h + .35 + Math.sin(U.uT.value * 3 + i) * .12, q = at(o.s, o.u, h); put("item", o.s, o.u, h, U.uT.value * 2.6, 1.25); ia.set([...q, 3.4], n++ * 4); } itG.instanceCount = n; itG.attributes.i.needsUpdate = kinds.item.instanceMatrix.needsUpdate = true;
     camera.matrixWorld.extractBasis(U.uX.value, U.uY.value, V);
     // 바다: 떼는 앞 하늘에 떠 있고, 고래는 앞에서 와서 사선으로 가로지른다
-    const seaOn = acts[act].show.includes("sea"), sea = seaOn ? Math.min(1, local / 40, (ACT + 60 - local) / 60) : 0; fish.visible = sea > 0; const f = at(p.s + 135, 0); U.uFish.value.set(f[0] - 34, f[1] + 58, f[2], Math.max(0, sea));
-    const w = (local - 150) / 240; whale.visible = seaOn && w > 0 && w < 1;
-    if (whale.visible) { const q = at(p.s + 125 - w * 50, 66 - w * 118); whale.position.set(q[0], roadY(p.s) + 21 + Math.sin(w * Math.PI) * 5, q[2]); whale.rotation.set(Math.sin(U.uT.value * .5) * .08, -Math.PI * .36, .22, "YXZ"); whale.scale.setScalar(1.9); }
+    const seaOn = acts[act].show.includes("sea"), gone = Math.min(.05, Math.max(0, U.uT.value - seaT)), sea = seaK = Math.max(0, Math.min(1, seaK + (seaOn ? gone : -gone) / 1.4)); seaT = U.uT.value; /* 막이 바뀌어도 툭 사라지지 않고 작아지며 떠난다 */ fish.visible = sea > 0; const f = at(p.s + 135, 0); U.uFish.value.set(f[0] - 34, f[1] + 58, f[2], Math.max(0, sea));
+    const x = (local - 225) / 205, w = .5 + .55 * x + 1.4 * x * x * x; whale.visible = seaOn && Math.abs(x) < 1;   // 화면 밖에서 들어와 앞을 천천히 지나 화면 밖으로 나간다
+    if (whale.visible) { const q = at(p.s + 125 - w * 50, 66 - w * 118); whale.position.set(q[0], roadY(p.s) + 21 + Math.sin(Math.min(1, Math.max(0, w)) * Math.PI) * 5, q[2]); whale.rotation.set(Math.sin(U.uT.value * .5) * .08, -Math.PI * .36, .22, "YXZ"); whale.scale.setScalar(1.9); }
   };
-  api.reset = () => { last = lastBase = -1; api.rolling = []; if (canvasOn && !ruler) measure(); };
+  api.reset = () => { seaK = 0; last = lastBase = -1; api.rolling = []; if (canvasOn && !ruler) measure(); };
   return api;
 }

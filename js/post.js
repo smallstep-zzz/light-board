@@ -5,10 +5,10 @@ export function buildPost(r, tri) {
   const cam = new T.Camera(), scene = new T.Scene(), quad = new T.Mesh(tri, null); quad.frustumCulled = false; scene.add(quad);
   const rt = (o = {}) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, ...o });
   const env = new T.WebGLRenderTarget(256, 128, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, wrapS: T.RepeatWrapping }); U.uEnv.value = env.texture;
-  const world = rt({ depthBuffer: true, samples: 4 }), mix = rt({ depthBuffer: true, samples: 4 }), down = Array.from({ length: 6 }, () => rt()), up = Array.from({ length: 5 }, () => rt());
+  const MS = { depthBuffer: true, samples: 4, resolveDepthBuffer: false }, world = rt(MS), mix = rt(MS), down = Array.from({ length: 6 }, () => rt()), up = Array.from({ length: 5 }, () => rt());
   const VS = `varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`, M = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 v;uniform sampler2D a,b;uniform vec2 px;${fs}`, uniforms: { a: { value: null }, b: { value: null }, px: { value: new T.Vector2() }, ...u }, depthTest: false, depthWrite: false });
   const blur = M(`uniform vec2 vp;uniform float k,z,t;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-    void main(){vec2 d=v-vp;float r=length(d*vec2(px.y/px.x,1.));float w=k*smoothstep(.06,.75,r)+z;vec3 c=vec3(0.);float s=0.,j=h(gl_FragCoord.xy+t);for(int i=0;i<14;i++){float f=(float(i)+j)/14.;float g=1.-f*.55;c+=texture2D(a,v-d*w*f).rgb*g;s+=g;}c/=s;if(!(c.r+c.g+c.b<1e4))c=vec3(0.);gl_FragColor=vec4(c,1.);}`, { vp: { value: new T.Vector2(.5, .5) }, k: { value: 0 }, z: { value: 0 }, t: { value: 0 } });
+    void main(){vec2 d=v-vp;float r=length(d*vec2(px.y/px.x,1.));float w=k*smoothstep(.06,.75,r)+z;vec3 c=vec3(0.);float s=0.,j=h(gl_FragCoord.xy+t);for(int i=0;i<9;i++){float f=(float(i)+j)/9.;float g=1.-f*.55;c+=texture2D(a,v-d*w*f).rgb*g;s+=g;}c/=s;if(!(c.r+c.g+c.b<1e4))c=vec3(0.);gl_FragColor=vec4(c,1.);}`, { vp: { value: new T.Vector2(.5, .5) }, k: { value: 0 }, z: { value: 0 }, t: { value: 0 } });
   const dn = M(`uniform float first;vec3 g(vec2 o){vec3 c=min(texture2D(a,v+o*px).rgb,vec3(12.));if(first>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.75,2.,l);}return c;}void main(){vec3 c=g(vec2(0))*.125+(g(vec2(-1,-1))+g(vec2(1,-1))+g(vec2(-1,1))+g(vec2(1,1)))*.125+(g(vec2(-2,0))+g(vec2(2,0))+g(vec2(0,2))+g(vec2(0,-2)))*.0625+(g(vec2(-2,-2))+g(vec2(2,-2))+g(vec2(-2,2))+g(vec2(2,2)))*.03125;gl_FragColor=vec4(c,1.);}`, { first: { value: 0 } });
   const upm = M(`void main(){vec3 c=texture2D(a,v).rgb*4.;c+=(texture2D(a,v+vec2(px.x,0)).rgb+texture2D(a,v-vec2(px.x,0)).rgb+texture2D(a,v+vec2(0,px.y)).rgb+texture2D(a,v-vec2(0,px.y)).rgb)*2.;c+=texture2D(a,v+px).rgb+texture2D(a,v-px).rgb+texture2D(a,v+vec2(px.x,-px.y)).rgb+texture2D(a,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c/16.*.85+texture2D(b,v).rgb,1.);}`);
   const fin = M(`uniform sampler2D c2;uniform float t,ca,flash,leak,fade,asp,soft,grain,aa,toy;uniform vec3 tint;
@@ -24,12 +24,14 @@ export function buildPost(r, tri) {
      c=1.-exp(-c*1.42);c=mix(c,c*c*(3.-2.*c),.72+.14*toy);                      // 중간은 진하게, 밝은 곳은 하얗게 탄다
      c+=vec3(.004,.007,.026)*(1.-lum)*step(lum,1.);c*=1.-r*.85;c=pow(max(c,0.),vec3(1./2.2));c+=(h(gl_FragCoord.xy+fract(t)*61.)-.5)*grain;gl_FragColor=vec4(c*fade,1.);}`,
     { c2: { value: null }, t: { value: 0 }, ca: { value: 0 }, flash: { value: 0 }, leak: { value: 0 }, fade: { value: 1 }, asp: { value: 1 }, soft: { value: 0 }, grain: { value: .032 }, aa: { value: 0 }, toy: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) } });
+  // 번진 세상을 fx 장면의 첫 물건으로 깔아, 여러 겹으로 뜬 화면을 두 번 펴지 않는다
+  Object.assign(blur, { depthTest: false, depthWrite: false }); const back = new T.Mesh(tri, blur); back.frustumCulled = false; back.renderOrder = -1; back.visible = false;
   let W = 0, H = 0; const go = (m, target) => { quad.material = m; r.setRenderTarget(target); r.render(scene, cam); };
-  return { fin: fin.uniforms, blur: blur.uniforms,
+  return { target: world, fin: fin.uniforms, blur: blur.uniforms,
     size(w, h) { W = w; H = h; world.setSize(w, h); mix.setSize(w, h); down.forEach((d, i) => d.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); up.forEach((d, i) => d.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); },
     draw(envMat, worldScene, fxScene, camera) {
       go(envMat, env); r.setRenderTarget(world); r.clear(); r.render(worldScene, camera);
-      blur.uniforms.a.value = world.texture; blur.uniforms.px.value.set(1 / W, 1 / H); r.setRenderTarget(mix); r.clear(); go(blur, mix); r.render(fxScene, camera);
+      blur.uniforms.a.value = world.texture; blur.uniforms.px.value.set(1 / W, 1 / H); if (!back.parent) fxScene.add(back); back.visible = true; r.setRenderTarget(mix); r.clear(); r.render(fxScene, camera); back.visible = false;
       let src = mix; down.forEach((d, i) => { dn.uniforms.a.value = src.texture; dn.uniforms.px.value.set(1 / src.width, 1 / src.height); dn.uniforms.first.value = i ? 0 : 1; go(dn, d); src = d; });
       for (let i = 4; i >= 0; i--) { upm.uniforms.a.value = src.texture; upm.uniforms.b.value = down[i].texture; upm.uniforms.px.value.set(1 / src.width, 1 / src.height); go(upm, up[i]); src = up[i]; }
       fin.uniforms.px.value.set(1 / W, 1 / H); fin.uniforms.a.value = mix.texture; fin.uniforms.b.value = up[0].texture; fin.uniforms.c2.value = down[3].texture; go(fin, null);
