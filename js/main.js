@@ -5,7 +5,7 @@ import { BALANCE } from "./balance.js";
 import { pilot, start } from "./play.js";
 import { advance, begin, course, pack } from "./run.js";
 import { board, finished, intro, ticket } from "./rank.js";
-import { STAGES } from "./acts.js";
+import { ORDER, STAGES, byOrder } from "./acts.js";
 import { MPH, place, secs, t as say } from "./lang.js";
 import { U, buildWorld, setAct } from "./world.js";
 import { buildRider } from "./rider.js";
@@ -27,7 +27,8 @@ import { buildTricks } from "./tricks.js";
 import { down, move, pad, press, read, roll, up, wheel } from "./touch.js";
 
 const $ = (q) => document.querySelector(q), cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let stage = 0, acts = STAGES[0].acts; let hard = (() => { try { return localStorage.getItem("light-board-level") === "hard"; } catch { return false; } })();   // 고른 난이도. 타고 있는 판의 난이도는 L.hard다
+let stage = byOrder(new URLSearchParams(location.search).get("stage")), acts = STAGES[stage].acts; let hard = (() => { try { return localStorage.getItem("light-board-level") === "hard"; } catch { return false; } })();   // 고른 난이도. 타고 있는 판의 난이도는 L.hard다
+const beside = (d) => ORDER[(ORDER.indexOf(stage) + d + ORDER.length) % ORDER.length];
 const bestKey = (k, h) => "light-board-best" + (k ? "-" + (STAGES[k].best || STAGES[k].key) : "") + (h ? (STAGES[k].act ? "-" + STAGES[k].act : "") : "-easy");  // 예전 기록은 조작이 같은 어려움이 잇는다
 const num = (n) => Math.round(n).toLocaleString("en-US"), store = { high: (h, v) => { const k = bestKey(stage, h) + "-score"; try { if (v !== undefined) localStorage.setItem(k, v); return +localStorage.getItem(k) || 0; } catch { return v || 0; } }, get: (h, k = stage) => { try { return +localStorage.getItem(bestKey(k, h)) || 0; } catch { return 0; } }, set: (h, v) => { try { localStorage.setItem(bestKey(stage, h), v); } catch { /* 저장이 막혀도 놀 수 있다 */ } } };
 const r = new T.WebGLRenderer({ canvas: $("canvas"), antialias: false, powerPreference: "high-performance" }); r.autoClear = false; r.setClearColor(0, 1);
@@ -48,7 +49,7 @@ const { FILL, FLOW, EASY, TURBO_LIGHT: SHINE, SPEED_BLUR: SMEAR } = BALANCE, dev
 const glow = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3();
 let told = -1;
 function jump(i) { cur = i; front = null; cutP = 1; setAct("uA", acts[i]); setAct("uB", acts[i]); U.uFront.value = -1e4; U.uSky.value.set(i, i, U.uSky.value.z); U.uP.value = 0; }
-function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); const n = STAGES.length, t = store.get(hard, k); $("#stages b").textContent = STAGES[k].name; $("#stages small").textContent = t ? secs(t, 1) : ""; document.querySelectorAll("#ticks button").forEach((b, i) => b.setAttribute("aria-pressed", i === k)); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.ariaLabel = STAGES[(k + (i ? 1 : n - 1)) % n].name; }); }
+function pick(k) { if (k !== stage) { scale = pace.reset(); size(); } stage = k; acts = STAGES[k].acts; world.stage(k); audio.stage(k); const t = store.get(hard, k); $("#stages b").textContent = STAGES[k].name; $("#stages small").textContent = t ? secs(t, 1) : ""; document.querySelectorAll("#ticks button").forEach((b, i) => b.setAttribute("aria-pressed", ORDER[i] === k)); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.ariaLabel = STAGES[beside(i ? 1 : -1)].name; }); }
 function fresh(s = 0) { L = course(seed, stage, hard); p = begin(L); document.body.dataset.level = hard ? "hard" : "easy"; $("#later").hidden = true; document.querySelectorAll("[data-t=light]").forEach((e) => { e.textContent = say("light").replace("50", Math.round(FILL / (hard ? 1 : EASY))); }); log = null; told = -1; been = s > 100 ? 1 : 0; if (s) { p.s = s; p.v = 34; while (p.ti < L.things.length && L.things[p.ti].s < s) p.ti++; while (p.oi < L.orbs.length && L.orbs[p.oi].s < s) p.oi++; while (p.ii < L.items.length && L.items[p.ii].s < s) p.ii++; } jump(Math.min(acts.length - 1, actOf(s))); first = true; seen = 1; landed = cue.lead = 0; reached = actOf(p.s); tear = U.uTear.value = 0; flash = shake = kick = punch = finish = 0; world.reset(); fx.reset(); }
 const title = (a, b, high) => { const c = $("#cap"); c.innerHTML = `<b>${a}</b><i>${b}</i>`; c.classList.toggle("high", high); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); }, caption = (i) => title(acts[i].name, `${i + 1} / ${acts.length}`, !!acts[i].late);
 let been = 0;   // 세상의 곳을 알린 횟수: 떠난 곳, 돌아온 곳
@@ -88,11 +89,11 @@ addEventListener("keyup", (e) => K.delete(e.code)); addEventListener("blur", () 
 // 스테이지 고르기: 화면 전체가 미리보기다. 화살표, 눈금, 방향키, 옆으로 쓸기로 넘긴다. LOOK는 그 스테이지다운 데(m)
 const LOOK = { paper: 560, clock: 1000, shell: 150, seed: 640, wind: 640, hide: 690, tiny: 60, choco: 170, hotel: 640 }, SHOW = 340, demoAt = () => LOOK[STAGES[stage].key] ?? 60;   // 미리 보기는 SHOW(m, 약 10초)만 보여 주고 처음으로 돌아간다. 나머지는 타야 본다
 const look = () => { const q = STAGES[stage]; fresh(demoAt()); intro(stage, hard, q.lands ? `${place(q, 0)[0]} → ${place(q, 1)[0]}` : "", () => mode === "title"); };
-const choose = (k, way = Math.sign(k - stage)) => { if (k === stage) return; pick(k); look(); for (const e of [cv, $("#stages p")]) e.animate([{ opacity: 0, transform: calm ? "none" : `translateX(${way * (e === cv ? 5 : 1.5)}%)` }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }); };
-const flip = (d) => choose((stage + d + STAGES.length) % STAGES.length, d); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.onclick = () => flip(i ? 1 : -1); });
-$("#ticks").append(...STAGES.map((q, k) => { const b = document.createElement("button"); b.ariaLabel = b.title = q.name; b.onclick = () => choose(k); return b; }));
+const choose = (k, way = Math.sign(ORDER.indexOf(k) - ORDER.indexOf(stage))) => { if (k === stage) return; pick(k); look(); for (const e of [cv, $("#stages p")]) e.animate([{ opacity: 0, transform: calm ? "none" : `translateX(${way * (e === cv ? 5 : 1.5)}%)` }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }); };
+const flip = (d) => choose(beside(d), d); document.querySelectorAll("#stages nav>button").forEach((b, i) => { b.onclick = () => flip(i ? 1 : -1); });
+$("#ticks").append(...ORDER.map((k) => { const b = document.createElement("button"); b.ariaLabel = b.title = STAGES[k].name; b.onclick = () => choose(k); return b; }));
 { let from = null; addEventListener("pointerdown", (e) => { from = mode === "title" && !e.target.closest("dialog,[popover]") ? [e.clientX, e.clientY] : null; }); addEventListener("pointerup", (e) => { const x = from && e.clientX - from[0]; if (x && mode === "title" && Math.abs(x) > 48 && Math.abs(x) > 1.5 * Math.abs(e.clientY - from[1])) flip(x < 0 ? 1 : -1); from = null; }); }
-$("#next").onclick = () => { pick((stage + 1) % STAGES.length); go(); }; $("#ranks").onclick = () => board.open(stage, hard); $("#save").onclick = () => board.open(stage, L.hard, "save"); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); look(); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; }; $("#hop").onpointerdown = (e) => { e.preventDefault(); hop = hand.hop = true; };
+$("#next").onclick = () => { pick(beside(1)); go(); }; $("#ranks").onclick = () => board.open(stage, hard); $("#save").onclick = () => board.open(stage, L.hard, "save"); $("#home").onclick = $("#quit").onclick = () => { if (mode === "pause") audio.pause(false); mode = "title"; document.body.dataset.mode = "title"; pick(stage); look(); }; $("#pocket").onpointerdown = (e) => { e.preventDefault(); zap = true; }; $("#hop").onpointerdown = (e) => { e.preventDefault(); hop = hand.hop = true; };
 $("#go").onclick = go; $("#again").onclick = go; $("#resume").onclick = () => pause(false); $("#stop").onclick = (e) => { e.currentTarget.blur(); pause(true); };
 const cv = r.domElement; cv.addEventListener("pointerdown", (e) => { if (mode === "play" && control === "button") { hand.on = true; thumbs.set(e.pointerId, { key: "", x: 0, from: 0 }); thumb(e); } else if (mode === "play") down(hand, e.pointerId, e.clientX, e.clientY, performance.now(), Math.min(innerWidth, innerHeight)); }); cv.addEventListener("pointermove", thumb); cv.addEventListener("pointermove", (e) => move(hand, e.pointerId, e.clientX, e.clientY, performance.now(), p)); addEventListener("pointerup", (e) => up(hand, e.pointerId, performance.now())); addEventListener("pointercancel", (e) => hand.fingers.delete(e.pointerId)); cv.addEventListener("contextmenu", (e) => e.preventDefault());
 function hands() { const l = any(LEFT), g = any(RIGHT), j = hop, z = zap; hop = zap = false; if (K.size) hand.on = false; if (hand.on) {
@@ -124,7 +125,7 @@ function guide(dt, input) {
 let finish = 0, run = null, log = null, sent = null;   // run: 서버가 준 표, log: 순위를 매길 조작 기록
 function results() {
   const time = p.end, best = store.get(L.hard), top = best ? Math.min(best, time) : time, high = Math.max(store.high(L.hard), p.points); store.set(L.hard, top); store.high(L.hard, high); mode = "end"; stroll = 0; document.body.dataset.mode = "end";
-  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got} / ${L.orbs.length}</dd>${L.hard ? `<dt>${say("gold")}</dt><dd>${p.gold} / ${L.lines.length}</dd>` : ""}<dt>${say("score")}</dt><dd>${num(p.points)}</dd><dt>${say("high")}</dt><dd>${num(high)}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[(stage + 1) % STAGES.length].to; $("#next").focus();
+  $("#res").innerHTML = `<dt>${say("time")}</dt><dd>${secs(time, 1)}</dd><dt>${say("got")}</dt><dd>${p.got} / ${L.orbs.length}</dd>${L.hard ? `<dt>${say("gold")}</dt><dd>${p.gold} / ${L.lines.length}</dd>` : ""}<dt>${say("score")}</dt><dd>${num(p.points)}</dd><dt>${say("high")}</dt><dd>${num(high)}</dd><dt>${say("hits")}</dt><dd>${p.hits}</dd><dt>${say("best")}</dt><dd>${secs(top, 1)}</dd>`; $("#next span").textContent = STAGES[beside(1)].to; $("#next").focus();
   board.result(stage, L.hard, sent);
 }
 
@@ -196,7 +197,7 @@ let lastT = 0; r.setAnimationLoop((now) => {
   const s = pace.step(dt); if (s) { scale = s; size(); }
 });
 if (new URLSearchParams(location.search).has("dev")) window.__board = Object.assign(dev, { pick, post, draw, state: () => ({ p, L, rider, scale, mode, cur, calls: r.info.render }), fresh, canvas: cv, scene: world.scene, gl: r.getContext(), r, setScale(v) { scale = v; size(); }, sim(sec, dt = 1 / 60) { for (let i = 0; i < sec / dt; i++) frame(dt); draw(); } });
-pick(0); look(); document.body.dataset.mode = "title";
+pick(stage); look(); document.body.dataset.mode = "title";
 // 달리다 처음 보이는 물건에서 멈칫하지 않게, 제목 화면에 있는 동안 셰이더를 하나씩 미리 만든다. 휴대폰은 메모리를 아끼려고 하지 않는다
 if (!COARSE.matches) {
   const seen = new Set(), rest = [world.scene, fx.scene].flatMap((scene) => { const a = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) a.push([o, scene]); }); return a; });
