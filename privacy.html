@@ -7,9 +7,9 @@ body{margin:0;background:#0a0f2b;color:#eef6ff;font:500 17px/1.7 "Apple SD Gothi
 </style>
 <main><h1></h1><div id="text"></div><a class="ask" href="https://github.com/smallstep-zzz/light-board/issues/new" rel="noopener"></a><p><a href="./">LightFall</a> · <time datetime="2026-12-29">2026-12-29</time></p></main>
 <script type="module">
-import { choose } from "./js/words.js?v=205";
 import { PRIVACY } from "./js/privacy.js?v=206";
-const ask = new URLSearchParams(location.search).get("lang"), { key } = choose([...(ask ? [ask] : []), ...navigator.languages]), [title, parts, act] = PRIVACY[key], el = (n, t) => Object.assign(document.createElement(n), { textContent: t });
+const key = /^ko/i.test(navigator.language) ? "ko" : "en"; // 한국어 환경만 한글, 나머지는 영문
+const [title, parts, act] = PRIVACY[key], el = (n, t) => Object.assign(document.createElement(n), { textContent: t });
 document.documentElement.lang = key; document.title = `${title} · LightFall`; document.querySelector("h1").textContent = title; document.querySelector(".ask").textContent = act;
 document.querySelector("#text").append(...parts.flatMap(([a, b]) => [el("h2", a), el("p", b)]));
 </script>
